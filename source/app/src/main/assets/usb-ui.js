@@ -2,7 +2,7 @@
 root.createUsbLibrary=function(c){
  var active=false,epoch=0,timer=null,data={phase:'idle',sources:[],items:[]},error='',last=null,pending=null,signature='';
  if(c.watch)c.watch(function(){redraw();});
- function redraw(){if(!active)return;var el=document.activeElement,key=el&&el.getAttribute('data-focus');c.render(busy()?(c.operation().canCancel?'usb-cancel:':'usb-scan:'):key&&key.indexOf('usb-')===0&&key!=='usb-cancel:'?key:'usb-scan:');}
+ function redraw(){if(!active)return;var el=c.focusedControl?c.focusedControl():document.activeElement,key=el&&el.getAttribute('data-focus');c.render(busy()?(c.operation().canCancel?'usb-cancel:':'usb-scan:'):key&&key.indexOf('usb-')===0&&key!=='usb-cancel:'?key:'usb-scan:');}
  function update(v){data=v||{};data.sources=data.sources||[];data.items=data.items||[];var job=c.operation(),key=JSON.stringify([data,job.busy,job.phase,job.label,job.percent,job.canCancel]);if(key!==signature){signature=key;redraw();}}
  function poll(id){if(!active||id!==epoch)return;c.snapshot().then(function(v){if(!active||id!==epoch)return;update(v);}).catch(function(e){error=e.message;redraw();}).then(function(){if(active&&id===epoch)timer=setTimeout(function(){poll(id);},300);});}
  function scan(){error='';last=null;update({phase:'scanning',sources:[],items:[],label:'正在查找U盘和可访问目录…'});c.scan().then(update).catch(function(e){error=e.message;redraw();});}

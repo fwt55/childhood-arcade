@@ -4,14 +4,19 @@ import android.app.Activity;
 import android.content.Intent;
 import android.content.ActivityNotFoundException;
 import android.hardware.input.InputManager;
+import android.media.AudioManager;
 import android.net.Uri;
+import android.os.Build;
 import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
 import android.util.AtomicFile;
 import android.util.Base64;
 import android.view.InputDevice;
 import android.view.KeyEvent;
 import android.view.MotionEvent;
 import android.view.View;
+import android.view.Window;
 import android.view.WindowManager;
 import android.webkit.JavascriptInterface;
 import android.webkit.ValueCallback;
@@ -31,10 +36,20 @@ import java.util.HashMap;
 public class MainActivity extends Activity implements InputManager.InputDeviceListener {
     private WebView web;
     private NativeNes nativeNes;
+    private volatile ArcadeDisplay arcadeDisplay;
+    private Runnable unwatchAudio;
     private volatile boolean startBusy=false,startCancelled=false;
     private volatile String startResult="{}";
     private int startTicket=0;
     private final Object startLock=new Object();
+    private boolean activityResumed;
+    private final Handler mainHandler=new Handler(Looper.getMainLooper());
+    private final Runnable createDelayedContent=new Runnable(){public void run(){
+        if(arcadeDisplay!=null&&!isFinishing()&&!isDestroyed()){
+            arcadeDisplay.refresh();
+            createArcadeContent();
+        }
+    }};
     HallResources resources;
     private UsbPackageBrowser usbBrowser;
     private ValueCallback<Uri[]> chooser;
@@ -57,6 +72,7 @@ public class MainActivity extends Activity implements InputManager.InputDeviceLi
         super.onCreate(saved);
         HallUpdates.configureTls(this);
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+        setVolumeControlStream(AudioManager.STREAM_MUSIC);
         hideSystemUI();
         storeDir=new File(getFilesDir(),"store");
         File recovery=new File(getFilesDir(),"store.previous");
@@ -65,9 +81,18 @@ public class MainActivity extends Activity implements InputManager.InputDeviceLi
         resources=new HallResources(this);usbBrowser=new UsbPackageBrowser(this);
         WebView.setWebContentsDebuggingEnabled(false);
         getSharedPreferences("deployment",0).edit().putBoolean("page_loaded",false).remove("health").remove("health_at").apply();
-        web=new WebView(this);
+        arcadeDisplay=new ArcadeDisplay(this);
+        if(arcadeDisplay.awaitingExternalWindow()){
+            // Give the external window time to become available before creating its WebView.
+            mainHandler.postDelayed(createDelayedContent,1000);
+        }else createArcadeContent();
+    }
+
+    private void createArcadeContent(){
+        web=new WebView(arcadeDisplay.contentContext());
         WebSettings settings=web.getSettings();
         settings.setJavaScriptEnabled(true);
+        settings.setUseWideViewPort(true);
         settings.setDomStorageEnabled(true);
         settings.setDatabaseEnabled(true);
         settings.setAllowFileAccess(true);
@@ -92,7 +117,18 @@ public class MainActivity extends Activity implements InputManager.InputDeviceLi
                 if("http".equals(scheme)||"https".equals(scheme))return new WebResourceResponse("text/plain","UTF-8",new ByteArrayInputStream(new byte[0]));
                 return null;
             }
-            @Override public void onPageFinished(WebView v,String url){hideSystemUI();if(url.equals("https://appassets.androidplatform.net/assets/index.html"))announceControllers();if(url.equals("https://appassets.androidplatform.net/assets/index.html"))getSharedPreferences("deployment",0).edit().putBoolean("page_loaded",true).apply();}
+            @Override public void onPageFinished(final WebView v,String url){
+                hideSystemUI();
+                if (!url.equals("https://appassets.androidplatform.net/assets/index.html")) return;
+                announceControllers();
+                getSharedPreferences("deployment",0).edit().putBoolean("page_loaded",true).apply();
+                final Runnable ready=new Runnable(){public void run(){if(web==v&&arcadeDisplay!=null)arcadeDisplay.contentReady();}};
+                if(Build.VERSION.SDK_INT>=23){
+                    v.postVisualStateCallback(0,new WebView.VisualStateCallback(){
+                        @Override public void onComplete(long requestId){ready.run();}
+                    });
+                }else v.post(ready);
+            }
         });
         web.setWebChromeClient(new WebChromeClient(){
             @Override public boolean onShowFileChooser(WebView v,ValueCallback<Uri[]> callback,FileChooserParams params){
@@ -105,12 +141,20 @@ public class MainActivity extends Activity implements InputManager.InputDeviceLi
                 return true;
             }
         });
-        FrameLayout root=new FrameLayout(this);root.setBackgroundColor(0xff100f0c);
+        FrameLayout root=new FrameLayout(arcadeDisplay.contentContext());root.setBackgroundColor(0xff100f0c);
         root.addView(web,new FrameLayout.LayoutParams(-1,-1));
-        setContentView(root);nativeNes=new NativeNes(this,root);
+        nativeNes=new NativeNes(this,root);
+        arcadeDisplay.setContent(root);
+        nativeNes.preferHdmi(arcadeDisplay.isExternal());
+        unwatchAudio=HdmiAudio.watch(this,new Runnable(){public void run(){
+            if(arcadeDisplay!=null){
+                if(arcadeDisplay.isExternal())nativeNes.audioOutputsChanged();
+                arcadeDisplay.audioDevicesChanged();
+            }
+        }});
         web.loadUrl("https://appassets.androidplatform.net/assets/index.html");
         web.post(new Runnable(){public void run(){if(web==null)return;
-            web.evaluateJavascript("(function(){var a=window.Arcade;return {title:document.title,ready:!!a,state:a?a.getState():null,catalogCount:window.GAME_CATALOG?window.GAME_CATALOG.length:0,visible:document.visibilityState};})()",new ValueCallback<String>(){public void onReceiveValue(String value){getSharedPreferences("deployment",0).edit().putString("health",value).putLong("health_at",android.os.SystemClock.elapsedRealtime()).apply();}});
+            web.evaluateJavascript("(function(){var a=window.Arcade;return {title:document.title,ready:!!a,state:a?a.getState():null,catalogCount:window.GAME_CATALOG?window.GAME_CATALOG.length:0,visible:document.visibilityState,viewport:{width:innerWidth,height:innerHeight,dpr:devicePixelRatio,scale:window.visualViewport?window.visualViewport.scale:1}};})()",new ValueCallback<String>(){public void onReceiveValue(String value){getSharedPreferences("deployment",0).edit().putString("health",value).putLong("health_at",android.os.SystemClock.elapsedRealtime()).apply();}});
             web.postDelayed(this,1000);
         }});
         inputs=(InputManager)getSystemService(INPUT_SERVICE);inputs.registerInputDeviceListener(this,null);
@@ -119,12 +163,54 @@ public class MainActivity extends Activity implements InputManager.InputDeviceLi
     void legacyFileFinished(Uri uri){if(chooser!=null){chooser.onReceiveValue(uri==null?null:new Uri[]{uri});chooser=null;}}
     String legacyBackupData(){return pendingBackup;}
     void legacyBackupFinished(boolean ok){pendingBackup=null;js("Arcade.backupResult("+ok+")");if(!ok)Toast.makeText(this,"备份未保存，请检查存储权限和空间",Toast.LENGTH_LONG).show();}
-    private void hideSystemUI(){getWindow().getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_FULLSCREEN|View.SYSTEM_UI_FLAG_HIDE_NAVIGATION|View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY|View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN|View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION|View.SYSTEM_UI_FLAG_LAYOUT_STABLE);}
+    private void hideSystemUI(){hideSystemUI(getWindow());}
+    static void hideSystemUI(Window window){window.getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_FULLSCREEN|View.SYSTEM_UI_FLAG_HIDE_NAVIGATION|View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY|View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN|View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION|View.SYSTEM_UI_FLAG_LAYOUT_STABLE);}
     private void js(final String value){if(web!=null)web.post(new Runnable(){public void run(){if(web!=null)web.evaluateJavascript("if(window.Arcade){"+value+"}",null);}});}
-    @Override public void onWindowFocusChanged(boolean focused){super.onWindowFocusChanged(focused);if(focused)hideSystemUI();else js("Arcade.lifecyclePause()");}
-    @Override protected void onPause(){if(startBusy)startCancelled=true;else if(nativeNes!=null)nativeNes.pause();super.onPause();js("Arcade.lifecyclePause()");}
-    @Override protected void onResume(){super.onResume();if(web!=null)js("Arcade.updateResumed&&Arcade.updateResumed()");}
-    @Override protected void onDestroy(){if(usbBrowser!=null)usbBrowser.close();if(resources!=null)resources.cancel();if(startBusy)startCancelled=true;else if(nativeNes!=null)nativeNes.close();if(inputs!=null)inputs.unregisterInputDeviceListener(this);if(web!=null){web.removeJavascriptInterface("NativeArcade");web.destroy();web=null;}super.onDestroy();}
+    void onArcadeFocusLost(){js("Arcade.lifecyclePause()");}
+    void releaseExternalInput(){
+        clearDirections();
+        js("Arcade.engine.releaseAll()");
+    }
+    void pauseForDisplayChange(){
+        pauseArcade();
+    }
+    void prepareWebViewForDisplayChange(){
+        // The hardware compositor can retain a stale density after moving between displays.
+        if(web!=null)web.setLayerType(View.LAYER_TYPE_SOFTWARE,null);
+    }
+    private void pauseArcade(){
+        synchronized(startLock){
+            if(startBusy)startCancelled=true;
+            else if(nativeNes!=null)nativeNes.pause();
+        }
+        clearDirections();
+        onArcadeFocusLost();
+    }
+    private void clearDirections(){axes.clear();sentAxes.clear();triggers.clear();}
+    void displayStatusChanged(boolean external){
+        if(nativeNes!=null)nativeNes.preferHdmi(external);
+        js("Arcade.displayChanged&&Arcade.displayChanged()");
+    }
+    private boolean showingExternally(){return arcadeDisplay!=null&&arcadeDisplay.isExternal();}
+    @Override public void onWindowFocusChanged(boolean focused){
+        super.onWindowFocusChanged(focused);
+        if(focused){
+            hideSystemUI();
+            if(arcadeDisplay!=null)arcadeDisplay.refresh();
+        }else if(!showingExternally())onArcadeFocusLost();
+    }
+    @Override protected void onPause(){
+        synchronized(startLock){activityResumed=false;}
+        pauseArcade();
+        super.onPause();
+    }
+    @Override protected void onResume(){super.onResume();synchronized(startLock){activityResumed=true;}if(arcadeDisplay!=null)arcadeDisplay.refresh();if(web!=null)js("Arcade.updateResumed&&Arcade.updateResumed()");}
+    @Override protected void onDestroy(){
+        mainHandler.removeCallbacks(createDelayedContent);
+        if(unwatchAudio!=null)unwatchAudio.run();
+        if(arcadeDisplay!=null){arcadeDisplay.close();arcadeDisplay=null;}
+        if(usbBrowser!=null)usbBrowser.close();if(resources!=null)resources.cancel();if(startBusy)startCancelled=true;else if(nativeNes!=null)nativeNes.close();if(inputs!=null)inputs.unregisterInputDeviceListener(this);if(web!=null){web.removeJavascriptInterface("NativeArcade");web.destroy();web=null;}super.onDestroy();
+    }
     private boolean gamepad(KeyEvent event){InputDevice d=event.getDevice();int sources=d==null?0:d.getSources();int key=event.getKeyCode();return ControllerCompatibility.isGamepad(event.getSource(),sources,key,event.getDeviceId());}
     private final java.util.HashMap<Integer,String> announcedControllerKeys=new java.util.HashMap<Integer,String>();
     private void announceControllers(){for(int id:InputDevice.getDeviceIds()){InputDevice d=InputDevice.getDevice(id);if(d!=null&&ControllerCompatibility.hasPadSource(d.getSources())){int p=player(id);String key=controllerKey(id);if(!key.equals(announcedControllerKeys.get(id))){announcedControllerKeys.put(id,key);js("Arcade.nativeRegister("+id+","+p+","+JSONObject.quote(key)+")");}}}}
@@ -148,19 +234,26 @@ public class MainActivity extends Activity implements InputManager.InputDeviceLi
         String key=controllerKey(id);announcedControllerKeys.put(id,key);js("Arcade.nativeRegister("+id+","+value+","+JSONObject.quote(key)+")");return value;
     }
     @Override public boolean dispatchKeyEvent(KeyEvent e){
+        if(showingExternally()&&arcadeDisplay.handlePhoneKey(e,gamepad(e)))return true;
+        return handleArcadeKey(e)||super.dispatchKeyEvent(e);
+    }
+    boolean handleArcadeKey(KeyEvent e){
         int c=e.getKeyCode();
-        if(c==KeyEvent.KEYCODE_VOLUME_UP||c==KeyEvent.KEYCODE_VOLUME_DOWN||c==KeyEvent.KEYCODE_VOLUME_MUTE)return super.dispatchKeyEvent(e);
+        if(c==KeyEvent.KEYCODE_VOLUME_UP||c==KeyEvent.KEYCODE_VOLUME_DOWN||c==KeyEvent.KEYCODE_VOLUME_MUTE)return false;
         boolean handle=c==4||c==19||c==20||c==21||c==22||c==23||c==66||c==82||c==96||c==97||c==99||c==100||c==108||c==109||c==110||c==102||c==103||c==104||c==105||c==106||c==107||gamepad(e);
         if(handle&&(e.getAction()==KeyEvent.ACTION_DOWN||e.getAction()==KeyEvent.ACTION_UP)){
             boolean pad=gamepad(e);int p=pad?player(e.getDeviceId()):1;
             // Route all gameplay input through the shared remapping/combination router.
             js("Arcade.nativeKey("+c+","+(e.getAction()==KeyEvent.ACTION_DOWN)+","+e.getDeviceId()+","+gamepad(e)+","+(e.getRepeatCount()>0)+")");return true;
         }
-        return super.dispatchKeyEvent(e);
+        return false;
     }
     // WebView consumes joystick motion before Activity.onGenericMotionEvent.
     // Intercept at dispatch so hats/sticks follow the same native path as buttons.
     @Override public boolean dispatchGenericMotionEvent(MotionEvent e){
+        return handleArcadeMotion(e)||super.dispatchGenericMotionEvent(e);
+    }
+    boolean handleArcadeMotion(MotionEvent e){
         if((e.getSource()&InputDevice.SOURCE_JOYSTICK)==InputDevice.SOURCE_JOYSTICK&&e.getAction()==MotionEvent.ACTION_MOVE){
             // Preserve digital hats, but suppress noisy analog rest values before merging.
             boolean[] old=axes.get(e.getDeviceId());if(old==null)old=new boolean[4];
@@ -175,7 +268,7 @@ public class MainActivity extends Activity implements InputManager.InputDeviceLi
             float[] sent=sentAxes.get(e.getDeviceId());if(sent==null)sent=new float[]{Float.NaN,Float.NaN,Float.NaN,Float.NaN};for(int i=0;i<4;i++)if(Float.isNaN(sent[i])||Math.abs(values[i]-sent[i])>=.025f){sent[i]=values[i];js("Arcade.nativeAxis("+i+","+values[i]+","+e.getDeviceId()+")");}sentAxes.put(e.getDeviceId(),sent);
             boolean[] previousTriggers=triggers.get(e.getDeviceId());if(previousTriggers==null)previousTriggers=new boolean[2];boolean[] nextTriggers={Math.max(e.getAxisValue(MotionEvent.AXIS_LTRIGGER),e.getAxisValue(MotionEvent.AXIS_BRAKE))>.5f,Math.max(e.getAxisValue(MotionEvent.AXIS_RTRIGGER),e.getAxisValue(MotionEvent.AXIS_GAS))>.5f};for(int i=0;i<2;i++)if(nextTriggers[i]!=previousTriggers[i])js("Arcade.nativeKey("+(104+i)+","+nextTriggers[i]+","+e.getDeviceId()+",true,false)");triggers.put(e.getDeviceId(),nextTriggers);axes.put(e.getDeviceId(),now);return true;
         }
-        return super.dispatchGenericMotionEvent(e);
+        return false;
     }
     @Override public void onInputDeviceAdded(int id){announceControllers();}
     @Override public void onInputDeviceChanged(int id){announceControllers();}
@@ -192,6 +285,10 @@ public class MainActivity extends Activity implements InputManager.InputDeviceLi
     private void atomicWrite(File f,String value)throws IOException {AtomicFile a=new AtomicFile(f);FileOutputStream out=null;try{out=a.startWrite();out.write(value.getBytes("UTF-8"));a.finishWrite(out);}catch(IOException e){if(out!=null)a.failWrite(out);throw e;}}
     private void deleteTree(File file){if(file.isDirectory()){File[] children=file.listFiles();if(children!=null)for(File child:children)deleteTree(child);}file.delete();}
     public class Bridge {
+        @JavascriptInterface public String displayStatus(){ArcadeDisplay display=arcadeDisplay;return display==null?"{}":display.status();}
+        @JavascriptInterface public void preferExternalDisplay(final boolean enabled){
+            runOnUiThread(new Runnable(){public void run(){if(arcadeDisplay!=null)arcadeDisplay.setPreferExternal(enabled);}});
+        }
         @JavascriptInterface public String platformInfo(){try{return new JSONObject().put("api",android.os.Build.VERSION.SDK_INT).put("version",getPackageManager().getPackageInfo(getPackageName(),0).versionName).put("versionCode",getPackageManager().getPackageInfo(getPackageName(),0).versionCode).put("model",android.os.Build.MANUFACTURER+" "+android.os.Build.MODEL).put("android",android.os.Build.VERSION.RELEASE).put("abi",android.os.Build.CPU_ABI).toString();}catch(Exception ignored){return "{}";}}
         @JavascriptInterface public void configureControllers(String json){try{controllerConfig=new JSONObject(json);runOnUiThread(new Runnable(){public void run(){axes.clear();sentAxes.clear();announceControllers();}});}catch(Exception ignored){}}
         @JavascriptInterface public String controllerSnapshot(){JSONArray rows=new JSONArray();synchronized(rawAxes){for(Integer id:rawAxes.keySet())try{JSONArray a=new JSONArray();for(float v:rawAxes.get(id))a.put(v);rows.put(new JSONObject().put("id",id).put("key",controllerKey(id)).put("player",players.containsKey(id)?players.get(id):1).put("axes",a));}catch(Exception ignored){}}return rows.toString();}
@@ -222,7 +319,7 @@ public class MainActivity extends Activity implements InputManager.InputDeviceLi
 
         @JavascriptInterface public boolean nativeNesAvailable(){return new File(getApplicationInfo().nativeLibraryDir,"libfceumm.so").isFile();}
         @JavascriptInterface public String beginGameStart(final String json){
-            synchronized(startLock){if(startBusy)return "{\"error\":\"上一次启动仍在收尾，请稍后重试\"}";startBusy=true;startCancelled=false;startResult="{}";final int ticket=++startTicket;
+            synchronized(startLock){if(!activityResumed)return "{\"error\":\"已取消游戏启动\"}";if(startBusy)return "{\"error\":\"上一次启动仍在收尾，请稍后重试\"}";startBusy=true;startCancelled=false;startResult="{}";final int ticket=++startTicket;
                 new Thread(new Runnable(){public void run(){try{JSONObject request=new JSONObject(json),g=request.getJSONObject("game");String kind=request.getString("kind"),hash=g.getString("hash"),path=g.getString("path");nativeNes.startStage("检查资源");
                     if(!kind.equals("nes")){File main=resources.resolve(hash);if(main==null){if(path.contains("..")||path.startsWith("/"))throw new IOException("资源路径无效");main=new File(getFilesDir(),path);}if(!main.isFile())throw new IOException("游戏资源尚未安装，请先导入标准资源包");String dependency=HallResources.dependencyError(g,main);if(dependency!=null)throw new IOException(dependency);}
                     if(startCancelled)throw new IOException("已取消游戏启动");String name=path.substring(path.lastIndexOf('/')+1);
@@ -241,7 +338,13 @@ public class MainActivity extends Activity implements InputManager.InputDeviceLi
         @JavascriptInterface public String nativeArcadeStart(String name,String hash){return nativeNes.loadArcade(name,hash);}
         @JavascriptInterface public String nativeNesStart(String data,String hash){return nativeNes.load(data,hash);}
         @JavascriptInterface public void nativeNesPause(){nativeNes.pause();}
-        @JavascriptInterface public void nativeNesResume(){nativeNes.resume();}
+        @JavascriptInterface public boolean nativeNesResume(){
+            synchronized(startLock){
+                if(!activityResumed)return false;
+                nativeNes.resume();
+                return true;
+            }
+        }
         @JavascriptInterface public void nativeNesClose(){synchronized(startLock){if(startBusy){startCancelled=true;return;}}nativeNes.close();}
         @JavascriptInterface public void nativeNesButton(int player,int button,boolean down){nativeNes.button(player,button,down);}
         @JavascriptInterface public void nativeNesRelease(){nativeNes.releaseAll();}

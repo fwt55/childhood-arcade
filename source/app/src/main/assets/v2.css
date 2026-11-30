@@ -22,7 +22,7 @@
 .v2-panel button.active,.v2-modal button.active{background:#8e1835;color:#fff3db}
 
 /* v2.1: progressive disclosure, preserving the TV arcade palette. */
-.v2-mapping-panel .v2-map-heading button{min-height:40px}.v2-mapping-panel .v2-map-scope{font-size:.9em}.v2-mapping-panel .v2-input-row{min-height:44px}.v2-panel.v2-mapping-panel{overflow-y:auto}.v2-panel button:focus{outline:3px solid #8e1835;outline-offset:3px}.v2-modal p{line-height:1.6}.v2-row .v2-actions{flex-shrink:0}
+.v2-mapping-panel .v2-map-heading button{min-height:40px}.v2-mapping-panel .v2-map-scope{font-size:.9em}.v2-mapping-panel .v2-input-row{min-height:44px}.v2-panel.v2-mapping-panel{overflow-y:auto}.v2-panel button:focus,.v2-panel button.arcade-focus{outline:3px solid #8e1835;outline-offset:3px}.v2-modal p{line-height:1.6}.v2-row .v2-actions{flex-shrink:0}
 
 .v21-savebar{position:sticky;top:0;z-index:3;background:#f8c629;border-bottom:1px solid #b88232;padding:.3em 0}.v21-savebar button{min-height:40px}.gray-theme .v21-savebar{background:#eee}
 

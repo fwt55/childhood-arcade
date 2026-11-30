@@ -46,6 +46,9 @@ public final class NativeNes {
     private Memory romMemory,gameInfo,pathMemory,directory;
     private Thread thread;
     private AudioTrack track;
+    private volatile boolean preferHdmi;
+    private final java.util.concurrent.atomic.AtomicInteger routeRevision = new java.util.concurrent.atomic.AtomicInteger();
+    private int appliedRouteRevision = -1;
     private volatile boolean smoothing;
     public void setSmoothing(boolean value){smoothing=value;}
     private volatile boolean running=false,stop=false,loaded=false;
@@ -114,7 +117,7 @@ public final class NativeNes {
         return (short)((id>=0&&id<16&&(mask&(1<<id))!=0)?1:0);
     }};
     public NativeNes(Activity activity,FrameLayout parent){
-        this.activity=activity;this.parent=parent;view=new GameView(activity);view.setVisibility(View.GONE);view.setFocusable(false);view.setClickable(false);parent.addView(view,0);
+        this.activity=activity;this.parent=parent;view=new GameView(parent.getContext());view.setVisibility(View.GONE);view.setFocusable(false);view.setClickable(false);parent.addView(view,0);
         String root=activity.getFilesDir().getAbsolutePath()+"/nes";new File(root).mkdirs();directory=new Memory(1024);directory.setString(0,root);
     }
     private String abiCoreIdentity(String legacy,String coreName)throws Exception{
@@ -181,6 +184,7 @@ public final class NativeNes {
         int min=AudioTrack.getMinBufferSize(sampleRate,AudioFormat.CHANNEL_OUT_STEREO,AudioFormat.ENCODING_PCM_16BIT);
         track=new AudioTrack(AudioManager.STREAM_MUSIC,sampleRate,AudioFormat.CHANNEL_OUT_STEREO,AudioFormat.ENCODING_PCM_16BIT,Math.max(min,(int)(sampleRate/fps)*8),AudioTrack.MODE_STREAM);
         if(track.getState()!=AudioTrack.STATE_INITIALIZED)throw new IOException("游戏声音初始化失败");track.setVolume(volume);
+        appliedRouteRevision=-1;updateAudioRoute();
         batteryFile=new File(activity.getFilesDir(),"nes/"+hash+".srm");loadBattery();batteryReady=true;
         // Produce a first picture without advancing audible output.
         run.invokeVoid(new Object[]{});frames=1;releaseAll();
@@ -193,14 +197,30 @@ public final class NativeNes {
         try{while(!stop){
             if(!running){next=0;Thread.sleep(3);continue;}
             long begin=System.nanoTime();
-            synchronized(lock){if(!running||!loaded)continue;run.invokeVoid(new Object[]{});frames++;if((handheld||megadrive||superNintendo||!arcade)&&frames%300==0)saveBattery();}
+            synchronized(lock){if(!running||!loaded)continue;updateAudioRoute();run.invokeVoid(new Object[]{});frames++;if((handheld||megadrive||superNintendo||!arcade)&&frames%300==0)saveBattery();}
             long now=System.nanoTime();cpuMs=cpuMs*.95+(now-begin)/1000000.0*.05;
             if(next==0)next=begin;next+=period;
             if(now>next+period){lateFrames++;next=now;}
             long sleep=next-System.nanoTime();if(sleep>0)Thread.sleep(sleep/1000000,(int)(sleep%1000000));
         }}catch(Throwable e){error=e.toString();running=false;hide();}
     }
-    public void resume(){synchronized(lock){if(!loaded||running)return;releaseAll();track.play();resumeTime=System.nanoTime();resumeFrames=frames;resumePresented=presentedFrames;running=true;}activity.runOnUiThread(new Runnable(){public void run(){view.setVisibility(View.VISIBLE);}});}
+    void preferHdmi(boolean enabled){
+        if(preferHdmi==enabled)return;
+        preferHdmi=enabled;
+        audioOutputsChanged();
+    }
+    void audioOutputsChanged(){routeRevision.incrementAndGet();}
+    private void updateAudioRoute(){
+        int requested = routeRevision.get();
+        if (track == null || requested == appliedRouteRevision) return;
+        appliedRouteRevision = requested;
+        try {
+            HdmiAudio.preferOutput(activity, track, preferHdmi);
+        } catch (RuntimeException error) {
+            android.util.Log.w("ArcadeAudio", "Unable to apply audio output preference", error);
+        }
+    }
+    public void resume(){synchronized(lock){if(!loaded||running)return;releaseAll();updateAudioRoute();track.play();resumeTime=System.nanoTime();resumeFrames=frames;resumePresented=presentedFrames;running=true;}activity.runOnUiThread(new Runnable(){public void run(){view.setVisibility(View.VISIBLE);}});}
     public void pause(){running=false;synchronized(lock){releaseAll();if(track!=null){track.pause();track.flush();}if(loaded)saveBattery();}hide();}
     private void hide(){activity.runOnUiThread(new Runnable(){public void run(){view.setVisibility(View.GONE);}});}
     public void close(){
@@ -241,7 +261,7 @@ public final class NativeNes {
         private final FloatBuffer vertices=ByteBuffer.allocateDirect(32).order(ByteOrder.nativeOrder()).asFloatBuffer();
         private final FloatBuffer texture=ByteBuffer.allocateDirect(32).order(ByteOrder.nativeOrder()).asFloatBuffer();
         private int program,tex,position,uv,isXrgb,textureWidth=0,textureHeight=0,textureBytes=0;
-        GameView(Activity context){
+        GameView(android.content.Context context){
             super(context);setEGLContextClientVersion(2);setPreserveEGLContextOnPause(true);
             vertices.put(new float[]{-1,-1,1,-1,-1,1,1,1}).position(0);texture.put(new float[]{0,1,1,1,0,0,1,0}).position(0);
             setRenderer(this);setRenderMode(GLSurfaceView.RENDERMODE_WHEN_DIRTY);
