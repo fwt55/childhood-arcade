@@ -120,7 +120,7 @@
         f?[f.name,f.platforms.join(' / '),f.genres.join(' / '),version(f).players,f.versions.length+' 个版本'].join(' · '):'';
       var ok=pad?'A':'OK',back=pad?'B':'返回';
       find('.tv-hints').innerHTML=modal?hint('↑↓','选择')+hint(ok,'确认')+hint(back,'返回'):
-        region==='grid'?hint(ok,'开始')+hint(pad?'X':'长按 OK','更多')+(pad?hint('Y','收藏'):'')+hint(back,'分类'):
+        region==='grid'?hint(ok,'详情')+hint(pad?'X':'长按 OK','更多')+(pad?hint('Y','收藏'):'')+hint(back,'分类'):
         region==='keys'?hint(ok,'输入')+hint('→','结果')+hint(back,'关闭搜索'):
         region==='index'?hint('↑↓','字母')+hint(ok,'跳转')+hint('←','游戏'):
         hint('↑↓','分类')+hint('→','进入')+hint(ok,'选择')+hint(back,'退出');
@@ -193,7 +193,7 @@
       if(region==='nav'){if(cursor===0||cursor===16)select(cursor);else{select(cursor);if(list.length)region='grid';paint();}}
       else if(region==='keys'){if(key<0){key=0;paint();}else edit(key===36?query.slice(0,-1):key===37?'':query+keys[key]);}
       else if(region==='index'){jump();region='grid';paint();}
-      else if(current())host.start(version(current()));
+      else if(current())host.detail(version(current()));
     }
     function back(){
       clearTimeout(dwell);
@@ -281,7 +281,7 @@
       if(z==='nav')select(i);
       if(z==='keys'){key=i;if(i>=0)ok();else paint();}
       if(z==='index'){letter=i;ok();}
-      if(z==='grid'){card=i;paint();menu(current());}
+      if(z==='grid'){card=i;paint();host.detail(version(current()));}
     });
     grid.addEventListener('error',function(ev){if(ev.target.tagName==='IMG')ev.target.style.visibility='hidden';},true);
     window.addEventListener('blur',stop);

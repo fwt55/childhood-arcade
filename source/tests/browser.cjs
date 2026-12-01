@@ -58,6 +58,22 @@ async function main() {
       const box = document.querySelector('.tv-stage').getBoundingClientRect();
       return Math.abs(box.width - innerWidth) < 1 && Math.abs(box.width / box.height - 16/9) < 0.001;
     });
+    // Import a minimal NES cartridge and exercise the normal home → detail → game path.
+    const rom = Buffer.alloc(16 + 16384 + 8192);
+    Buffer.from([0x4e, 0x45, 0x53, 0x1a, 1, 1]).copy(rom);
+    Buffer.from([0x78, 0x4c, 0x01, 0x80]).copy(rom, 16);
+    for (const offset of [0x3ffa, 0x3ffc, 0x3ffe]) rom.writeUInt16LE(0x8000, 16 + offset);
+    await page.locator('#import-files').setInputFiles({name:'Detail Test.nes',mimeType:'application/octet-stream',buffer:rom});
+    await page.waitForFunction(() => document.querySelector('.tv-pop').textContent.includes('已新增 1 个游戏'));
+    await home.getByRole('button', {name:'搜索',exact:true}).click();
+    await page.keyboard.type('DETAILTEST');
+    await home.getByRole('button', {name:'Detail Test',exact:true}).click();
+    const preview = page.getByRole('button', {name:'开始游戏：Detail Test'});
+    await preview.waitFor();
+    await page.waitForFunction(() => document.activeElement && document.activeElement.dataset.focus === 'preview:');
+    assert.equal(await page.locator('header [data-action="search"], header [data-action="settings"]').count(), 0);
+    await press('Enter');
+    await page.waitForFunction(() => Arcade.getState().page === 'playing');
     assert.deepEqual(errors, []);
     console.log('TV home browser checks passed');
   } finally {
