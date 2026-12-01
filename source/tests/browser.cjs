@@ -50,6 +50,13 @@ async function main() {
     assert.deepEqual(await home.locator('.tv-caption').allTextContents(), ['魂斗罗']);
 
     await home.getByRole('button', {name:'设置',exact:true}).click();
+    await home.getByRole('button', {name:'手柄与系统设置'}).click();
+    await page.locator('.v2-home').getByRole('button', {name:'手柄设置',exact:true}).click();
+    await page.getByRole('button', {name:'进入通用设置'}).click();
+    await page.getByRole('button', {name:'保存通用设置'}).waitFor();
+    for (let i=0; i<3; i++) await press('Escape');
+
+    await home.getByRole('button', {name:'设置',exact:true}).click();
     await home.getByRole('button', {name:'切换到经典首页'}).click();
     await page.getByRole('button', {name:'电视首页'}).click();
     await home.locator('.tv-card').first().waitFor();
@@ -74,6 +81,11 @@ async function main() {
     assert.equal(await page.locator('header [data-action="search"], header [data-action="settings"]').count(), 0);
     await press('Enter');
     await page.waitForFunction(() => Arcade.getState().page === 'playing');
+    await press('Escape');
+    await page.getByRole('button', {name:'当前游戏按键设置'}).click();
+    await page.getByRole('button', {name:'保存当前游戏设置'}).waitFor();
+    await page.getByRole('button', {name:'返回暂停菜单',exact:true}).click();
+    await page.getByRole('dialog', {name:'游戏已暂停'}).waitFor();
     assert.deepEqual(errors, []);
     console.log('TV home browser checks passed');
   } finally {
