@@ -1,0 +1,68 @@
+// Run with npm run test:browser from source/.
+const assert = require('node:assert/strict');
+const { spawn } = require('node:child_process');
+const { existsSync } = require('node:fs');
+const path = require('node:path');
+const { once } = require('node:events');
+const { chromium } = require('playwright');
+
+async function main() {
+  const assets = path.join(__dirname, '../app/src/main/assets');
+  const server = spawn('python3', ['-u', '-m', 'http.server', '0', '--bind', '127.0.0.1', '--directory', assets],
+    { stdio: ['ignore','pipe','ignore'] });
+  let browser;
+  try {
+    const [message] = await once(server.stdout, 'data');
+    const port = /port (\d+)/.exec(message.toString())[1];
+    browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH ||
+      (existsSync('/usr/bin/chromium') ? '/usr/bin/chromium' : undefined) });
+    const page = await browser.newPage({ viewport: {width:1280,height:720} });
+    const errors = [];
+    page.on('pageerror', error => errors.push(error.message));
+    const home = page.locator('#tv-home');
+    const press = key => page.keyboard.press(key);
+    await page.goto('http://127.0.0.1:' + port + '/#keys=q-HDL');
+    await home.getByRole('heading', {name:'搜索「HDL」'}).waitFor();
+    assert.equal(await home.locator('.tv-caption').first().textContent(), '魂斗罗');
+    await press('ArrowRight');
+    await press('y');
+    await home.getByText('已加入收藏').waitFor();
+    await page.keyboard.down('Enter');
+    await home.getByRole('dialog', {name:'魂斗罗'}).waitFor();
+    await page.keyboard.up('Enter');
+    await home.getByRole('button', {name:'选择版本'}).click();
+    assert.ok(await home.locator('.tv-option').count() > 1);
+    await press('Escape');
+    await press('Escape');
+    await press('Escape'); // Results → keyboard.
+    await press('Escape'); // Keyboard → previous category.
+    await home.getByRole('heading', {name:'全部游戏'}).waitFor();
+    await press('ArrowRight');
+    for (let i=0; i<6; i++) await press('ArrowRight');
+    await home.locator('.tv-letter.on').waitFor();
+    await press('ArrowDown');
+    await home.locator('.tv-flash').waitFor();
+    await press('Enter');
+    await home.locator('.tv-card.on').waitFor();
+    await press('v');
+    await home.locator('.tv-stage.dense').waitFor();
+    await home.locator('.tv-nav').filter({hasText:'我的收藏'}).click();
+    assert.deepEqual(await home.locator('.tv-caption').allTextContents(), ['魂斗罗']);
+
+    await home.getByRole('button', {name:'设置',exact:true}).click();
+    await home.getByRole('button', {name:'切换到经典首页'}).click();
+    await page.getByRole('button', {name:'电视首页'}).click();
+    await home.locator('.tv-card').first().waitFor();
+    await page.setViewportSize({width:900,height:1000});
+    await page.waitForFunction(() => {
+      const box = document.querySelector('.tv-stage').getBoundingClientRect();
+      return Math.abs(box.width - innerWidth) < 1 && Math.abs(box.width / box.height - 16/9) < 0.001;
+    });
+    assert.deepEqual(errors, []);
+    console.log('TV home browser checks passed');
+  } finally {
+    server.kill();
+    if (browser) await browser.close();
+  }
+}
+main().catch(error => { console.error(error); process.exitCode = 1; });

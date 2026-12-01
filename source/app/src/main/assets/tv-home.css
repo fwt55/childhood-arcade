@@ -1,0 +1,60 @@
+#tv-home{position:fixed;inset:0;top:0;left:0;width:100%;height:100%;z-index:12;overflow:hidden;background:#070809;color:#ececed;font:22px/1.35 "Noto Sans CJK SC","Microsoft YaHei",Arial,sans-serif;display:none}
+#tv-home *{box-sizing:border-box}
+.tv-stage{width:1600px;height:900px;background:#0b0c0e;position:absolute;left:50%;top:50%;transform-origin:center;color:#eee}
+#tv-home button{appearance:none;font:inherit;color:inherit;background:transparent;border:0;border-radius:0;padding:0;margin:0;box-shadow:none;outline:none;text-align:left;line-height:inherit;cursor:pointer}
+.tv-top,.tv-foot{display:flex;align-items:center;position:absolute;left:36px;right:36px}
+.tv-top{height:83px;top:0;border-bottom:1px solid #343438;gap:15px}
+.tv-brand{display:flex;align-items:center;gap:14px;font-size:31px;font-weight:900;letter-spacing:1px}
+.tv-brand svg{width:49px;height:39px;color:#f0efed}
+.tv-brand i{height:24px;width:4px;background:#ed4953;border-radius:3px}
+.tv-total{margin-left:auto;color:#8a8b91;font:17px Arial,sans-serif;letter-spacing:1px}.tv-total b{color:#b5b6b9;font-size:19px}
+.tv-clock{border-left:1px solid #424248;margin-left:13px;padding-left:26px;font:bold 26px/1 monospace;letter-spacing:1px}
+.tv-side{position:absolute;top:105px;bottom:85px;left:24px;width:248px;padding:0 14px 0 6px;border-right:1px solid #2e2f33;overflow:auto;scrollbar-width:none}
+.tv-side::-webkit-scrollbar,.tv-scroll::-webkit-scrollbar{display:none}
+#tv-home .tv-nav{display:flex;align-items:center;gap:11px;width:100%;position:relative;padding:0 14px;height:36px;margin:1px 0;color:#b8b9bf;font-weight:600;font-size:20px;border-radius:5px}
+.tv-nav small{margin-left:auto;font:14px/22px monospace;color:#a2a3a9;background:#222428;min-width:29px;text-align:center;border-radius:4px}
+.tv-nav svg{width:20px;height:20px}.tv-nav .tv-symbol{width:20px;text-align:center;font:18px Arial}
+#tv-home .tv-nav.current{background:#382024;color:#fff}.tv-nav.current:before{content:'';position:absolute;left:0;height:18px;width:4px;border-radius:3px;background:#ff525f}
+.tv-group{font-size:14px;color:#909198;letter-spacing:3px;margin:13px 12px 4px;padding-top:8px;border-top:1px solid #292a2d}
+.tv-ending{border-top:1px solid #292a2d;margin-top:10px;padding-top:7px}
+.tv-main{position:absolute;left:307px;right:68px;top:101px;bottom:77px}
+.tv-heading{height:87px;position:relative;padding-left:3px}.tv-heading h1{font-size:43px;line-height:1.2;font-weight:900;letter-spacing:-1px;margin:0}.tv-sub{font-size:16px;color:#a1a1a7;line-height:2}
+.tv-rowno{position:absolute;right:4px;bottom:22px;color:#a5a6ac;font:16px monospace;letter-spacing:1px}.tv-rowno b{color:#f2f2f2}
+.tv-scroll{position:absolute;top:84px;bottom:0;width:100%;overflow-y:auto;scrollbar-width:none;padding:10px 8px 12px}
+.tv-grid{display:flex;flex-wrap:wrap;margin:-7px}
+#tv-home .tv-card{width:calc(16.66666% - 14px);margin:7px;display:block;position:relative;align-self:flex-start;background:#191b1e;border-radius:7px;overflow:hidden;box-shadow:0 0 0 1px #323337;transition:transform .12s,box-shadow .12s}
+#tv-home .dense .tv-card{width:calc(12.5% - 14px)}
+.tv-cover{display:block;position:relative;width:100%;padding-top:75%;overflow:hidden;background:#242528}
+.tv-cover img{display:block;position:absolute;width:100%;height:100%;top:0;left:0;object-fit:cover}
+.tv-platform,.tv-players{position:absolute;top:7px;border-radius:3px;font:bold 13px/20px Arial,sans-serif;padding:0 5px;letter-spacing:.4px}
+.tv-platform{left:7px;background:#ebb1c0;color:#29161e}.tv-platform.arc{background:#f1a36e;color:#371c0e}.tv-platform.sfc{background:#a9c4ee;color:#152a4a}.tv-platform.md{background:#83ceca;color:#153736}.tv-platform.gba{background:#c7acee;color:#2f1846}
+.tv-players{right:7px;background:rgba(9,10,13,.85);color:white}.tv-heart{position:absolute;bottom:3px;right:8px;color:#ff889e;text-shadow:0 1px 4px black}
+.tv-caption{display:block;height:38px;padding:6px 10px;color:#dadadd;font-size:18px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tv-index{position:absolute;right:18px;top:190px;bottom:88px;width:33px;display:flex;flex-direction:column;align-items:center;justify-content:center;border-left:1px solid #26272a}
+#tv-home .tv-letter{width:24px;flex:0 1 27px;min-height:0;text-align:center;color:#888990;font:bold 16px/1 monospace;border-radius:4px}
+#tv-home .tv-letter.current{color:#ff7e90;background:#301b20}
+.tv-foot{height:66px;bottom:0;border-top:1px solid #37383d;justify-content:space-between;gap:20px;color:#b7b8bd;font-size:17px}.tv-info{overflow:hidden;white-space:nowrap;text-overflow:ellipsis;flex:1}.tv-info:before{content:'';display:inline-block;width:6px;height:6px;border-radius:50%;background:#eb5965;margin:0 12px 3px 1px}
+.tv-hints{white-space:nowrap;color:#b7b8bd;font-size:15px}.tv-hints kbd{display:inline-block;background:#dcdddf;color:#17181a;border-radius:4px;padding:2px 6px;min-width:22px;text-align:center;font:700 14px/19px Arial;margin:0 6px 0 14px}
+#tv-home .on{background:#ffe14b;color:#101012;transform:scale(1.035);box-shadow:0 0 0 3px #080809,0 6px 12px #000;z-index:2}
+#tv-home .tv-card.on{transform:scale(1.035);box-shadow:0 0 0 3px #080809,0 0 0 6px #ffe14b,0 8px 18px #000}.tv-card.on .tv-caption{background:#ffe14b;color:#111}.tv-nav.on small{color:#111;background:rgba(0,0,0,.13)}#tv-home .tv-nav.on:before{display:none}
+#tv-home .tv-card.mark{outline:3px solid #ec5062;outline-offset:1px}
+.tv-empty{padding-top:190px;text-align:center;color:#84858b;font-size:23px}
+.tv-side h2{font-size:28px;margin:4px 0 18px}
+#tv-home .tv-field{width:100%;height:49px;background:#202125;color:#ddd;border-radius:5px;padding:10px;font-size:18px;letter-spacing:1px}.tv-field i{color:#888;font-style:normal}.tv-field.on:after{content:'';display:inline-block;background:#dc3045;width:3px;height:22px;vertical-align:middle;margin-left:3px}
+.tv-keys{display:flex;flex-wrap:wrap;margin:14px -2px 0}
+#tv-home .tv-key{width:calc(16.666% - 4px);height:34px;margin:3px 2px;background:#252629;color:#dadade;border-radius:3px;text-align:center;font:700 17px monospace}
+#tv-home .tv-key.wide{width:calc(50% - 4px);font:16px sans-serif}
+#tv-home .tv-key.on,#tv-home .tv-field.on,#tv-home .tv-letter.on,#tv-home .tv-nav.on,#tv-home .tv-option.on{background:#ffe14b;color:#121212}
+.tv-tip{font-size:15px;color:#929398;line-height:1.8}
+.tv-shade{position:absolute;inset:0;top:0;left:0;width:100%;height:100%;background:rgba(0,0,0,.76);display:flex;align-items:center;justify-content:center;z-index:5}
+.tv-panel{width:560px;padding:31px 35px;background:#1b1c20;border:1px solid #44454a;border-radius:14px;box-shadow:0 24px 100px #000}.tv-panel h2{margin:0;font-size:32px}.tv-panel p{color:#aaaab1;font-size:18px;margin:8px 0 22px;white-space:pre-line}
+.tv-options{max-height:530px;overflow:auto;padding:6px}
+#tv-home .tv-option{display:block;width:100%;background:#292a2f;margin:5px 0;padding:11px 16px;border-radius:5px;font-size:20px}
+.tv-flash,.tv-pop{position:absolute;z-index:6;pointer-events:none;left:50%;transform:translateX(-50%);display:none}
+.tv-flash{top:36%;background:rgba(22,22,27,.93);border-radius:15px;padding:7px 35px;color:#ff7a8a;font:bold 110px monospace}.tv-pop{bottom:77px;background:white;color:#151518;font-size:18px;font-weight:bold;padding:9px 24px;border-radius:30px}
+@keyframes tv-bump{50%{transform:scale(.96)}}#tv-home .bump{animation:tv-bump .16s ease}
+#tv-home .tv-nav{height:34px}
+.tv-scroll{padding-left:13px;padding-right:13px}
+#tv-home .tv-brand svg{fill:currentColor;stroke:none}
+#tv-home .tv-nav svg{display:block;fill:none;stroke:currentColor}
+.tv-cover{background:repeating-linear-gradient(135deg,#222429 0,#222429 8px,#24262b 8px,#24262b 9px)}

@@ -1,14 +1,24 @@
-(function(root,factory){if(typeof module==='object'&&module.exports)module.exports=factory();else root.HallModel=factory();}(this,function(){
+(function(root,factory){if(typeof module==='object'&&module.exports)module.exports=factory(require('./library.js'));else root.HallModel=factory(root.ArcadeLib);}(this,function(Library){
  'use strict';
  var names=['A','B','SELECT','START','方向上','方向下','方向左','方向右','X','Y','L1','R1','L2','R2','左摇杆按下','右摇杆按下','左摇杆横轴','左摇杆纵轴','右摇杆横轴','右摇杆纵轴'];
  function clone(v){return JSON.parse(JSON.stringify(v));}
  function object(v){return !!v&&typeof v==='object'&&!Array.isArray(v);}
  function integer(v,min,max){return typeof v==='number'&&isFinite(v)&&Math.floor(v)===v&&v>=min&&v<=max;}
- function defaults(){return {schema:1,theme:'classic',smooth:false,global:{},games:{},devices:{},calibration:{},deadZones:{},deviceInputs:{},menu:{confirm:0,back:1,pause:20},updates:{lastCheck:0,app:null,resources:null},resourceVersion:null};}
+ var modes=['fc','arcade','console'];
+ function defaults(){return {schema:1,theme:'classic',smooth:false,global:{},games:{},modes:{},devices:{},calibration:{},deadZones:{},deviceInputs:{},menu:{confirm:0,back:1,pause:20},updates:{lastCheck:0,app:null,resources:null},resourceVersion:null};}
  function menu(m){if(!m||!integer(m.confirm,0,20)||!integer(m.back,0,20)||!integer(m.pause,0,20)||(m.confirm>=16&&m.confirm<20)||(m.back>=16&&m.back<20)||(m.pause>=16&&m.pause<20)||m.confirm===m.back||m.confirm===m.pause||m.back===m.pause)throw Error('菜单按键无效或冲突');}
  function validConfig(v){if(!v||v.schema!==1||['classic','gray'].indexOf(v.theme)<0||typeof v.smooth!=='boolean'||!object(v.global)||!object(v.games)||!object(v.menu))throw Error('设置格式无效');['devices','calibration','updates','deadZones','deviceInputs'].forEach(function(k){if(v[k]!==undefined&&!object(v[k]))throw Error('设置分区格式无效：'+k);});if(v.resourceVersion!==undefined&&v.resourceVersion!==null)version(v.resourceVersion);
   function mapping(m,combo){if(!m||typeof m!=='object'||Array.isArray(m))throw Error('按键表格式无效');if(m.bindings!==undefined&&!object(m.bindings))throw Error('按键表格式无效');var outputsSeen={},sources={};Object.keys(m.bindings||{}).forEach(function(k){var b=m.bindings[k];if(!/^(0|[1-9][0-9]*)$/.test(k)||!integer(Number(k),0,15)||!integer(b,0,15)||outputsSeen[b])throw Error('普通按键存在冲突');outputsSeen[b]=true;sources[k]=true;});if(!Array.isArray(m.combos||[]))throw Error('组合格式无效');(m.combos||[]).forEach(function(c){if(!combo||!integer(c.trigger,0,15)||!Array.isArray(c.outputs)||c.outputs.length<2||c.outputs.length>12||sources[c.trigger])throw Error('组合触发键存在冲突');var outputs={};c.outputs.forEach(function(b){if(!integer(b,0,11)||outputs[b])throw Error('组合输出无效');outputs[b]=true;});sources[c.trigger]=true;});if(!Array.isArray(m.turbo||[]))throw Error('连发设置无效');(m.turbo||[]).forEach(function(t){if(!integer(t.trigger,0,15)||!integer(t.output,0,11)||[2,3,4,5,6,7].indexOf(t.output)>=0||[5,10,15].indexOf(t.hz)<0||sources[t.trigger])throw Error('连发按键无效或冲突');sources[t.trigger]=true;});var axisSeen={};if(m.axes!==undefined&&!object(m.axes))throw Error('轴映射无效');Object.keys(m.axes||{}).forEach(function(k){if(!/^(16|17|18|19)$/.test(k)||!integer(m.axes[k],0,3)||axisSeen[m.axes[k]])throw Error('轴映射冲突');axisSeen[m.axes[k]]=true;});var effectiveAxes={};[16,17,18,19].forEach(function(k){var physical=(m.axes||{})[k]===undefined?k-16:m.axes[k];if(effectiveAxes[physical])throw Error('轴映射冲突');effectiveAxes[physical]=true;});if(m.menu)menu(m.menu);}
   Object.keys(v.global).forEach(function(p){if(!/^[12]$/.test(p))throw Error('玩家无效');mapping(v.global[p],false);});Object.keys(v.games).forEach(function(h){if(!/^[a-f0-9]{64}$/.test(h)||!object(v.games[h]))throw Error('游戏身份无效');Object.keys(v.games[h]).forEach(function(p){if(!/^[12]$/.test(p))throw Error('玩家无效');mapping(v.games[h][p],true);});});
+  if(v.modes!==undefined&&!object(v.modes))throw Error('手柄模式格式无效');
+  Object.keys(v.modes||{}).forEach(function(mode){
+   if(modes.indexOf(mode)<0||!object(v.modes[mode]))throw Error('手柄模式无效');
+   Object.keys(v.modes[mode]).forEach(function(p){
+    if(!/^[12]$/.test(p))throw Error('玩家无效');
+    var profile=v.modes[mode][p];mapping(profile,true);
+    if(!integer(profile.pause,0,20)||(profile.pause>=16&&profile.pause<20))throw Error('暂停键无效');
+   });
+  });
   Object.keys(v.deviceInputs||{}).forEach(function(id){validDeviceInput(v.deviceInputs[id]);});
   Object.keys(v.deadZones||{}).forEach(function(k){var z=v.deadZones[k];if(typeof z!=='number'||!isFinite(z)||z<.1||z>.7)throw Error('死区设置无效');});menu(v.menu);var assigned={};Object.keys(v.devices||{}).forEach(function(id){var p=v.devices[id];if(!integer(p,0,2)||(p>0&&assigned[p]))throw Error('玩家分配冲突');if(p>0)assigned[p]=true;});Object.keys(v.calibration||{}).forEach(function(p){var a=v.calibration[p];if(!/^[12]$/.test(p)||!a||!Array.isArray(a.center)||a.center.length>16||a.center.some(function(x){return typeof x!=='number'||!isFinite(x)||Math.abs(x)>.75;}))throw Error('校准数据无效');});return v;
  }
@@ -17,11 +27,25 @@
  function validDeviceInput(layout){if(!object(layout)||!object(layout.buttons))throw Error('手柄识别配置无效');var seen={};Object.keys(layout.buttons).forEach(function(k){var n=Number(k),v=layout.buttons[k];if(!/^(0|[1-9][0-9]*)$/.test(k)||!physicalButton(n)||!physicalButton(v)||v>=188||seen[v])throw Error('手柄识别按键无效或重复');seen[v]=true;});}
  function deviceInput(config,id,source){var layout=(config.deviceInputs||{})[id],buttons=layout&&layout.buttons||{};if(Object.prototype.hasOwnProperty.call(buttons,source))return buttons[source];if(integer(source,188,203))return null;if(source===undefined||source===null)return null;if(Object.keys(buttons).some(function(k){return Number(k)!==source&&buttons[k]===source;}))return null;return source;}
  function deviceLabel(config,id,target){var buttons=((config.deviceInputs||{})[id]||{}).buttons||{},key=Object.keys(buttons).filter(function(k){return buttons[k]===target;})[0];return key!==undefined?inputName(Number(key)):deviceInput(config,id,target)===target?inputName(target):'未设置';}
- function effective(config,hash,player){var g=config.games[hash],m=clone(g&&g[player]||config.global[player]||{});m.bindings=m.bindings||{};m.combos=m.combos||[];m.turbo=m.turbo||[];m.axes=m.axes||{};m.menu=m.menu||clone(config.menu);return m;}
+ function controllerMode(game){
+  if(!game||!game.system||game.system==='nes')return 'fc';
+  return Library.isArcade(game)?'arcade':'console';
+ }
+ function modeProfile(config,mode,player){var profiles=(config.modes||{})[mode];return profiles&&profiles[player];}
+ function legacyProfile(config,game,player){var profiles=game&&config.games[game.hash];return profiles&&profiles[player];}
+ function modeMapping(config,mode,player,game){
+  // Keep existing per-game settings effective until this player's mode is saved.
+  var profile=modeProfile(config,mode,player)||legacyProfile(config,game,player)||config.global[player]||{};
+  var pause=profile.pause===undefined?(profile.menu||config.menu).pause:profile.pause;
+  return clone({bindings:profile.bindings||{},combos:profile.combos||[],turbo:profile.turbo||[],axes:profile.axes||{},
+   menu:{confirm:config.menu.confirm,back:config.menu.back,pause:pause}});
+ }
+ function effective(config,game,player){return modeMapping(config,controllerMode(game),player,game);}
  function axis(v,center){v=typeof v==='number'&&isFinite(v)?v:0;center=center||0;return Math.max(-1,Math.min(1,(v-center)/(v>=center?1-center:1+center)));}
  function assignments(ids,config){var out={},used={};ids.forEach(function(id){if(config[id]!==undefined){out[id]=config[id];if(out[id]>0)used[out[id]]=true;}});ids.forEach(function(id){if(out[id]===undefined){out[id]=!used[1]?1:!used[2]?2:0;if(out[id]>0)used[out[id]]=true;}});return out;}
  function outputs(system){return system==='nes'?[0,1,2,3,4,5,6,7]:system==='gba'?[0,1,2,3,4,5,6,7,10,11]:system==='sfc'||system==='md'||system==='cps1'||system==='cps2'?[0,1,2,3,4,5,6,7,8,9,10,11]:[0,1,2,3,4,5,6,7,8,9];}
- function comboFree(trigger,m,system){if(!integer(trigger,0,15)||m.bindings[trigger]!==undefined)return false;var mm=m.menu||{};if(trigger===mm.pause||trigger===mm.confirm||trigger===mm.back)return false;return outputs(system).indexOf(trigger)<0;}
+ function modeOutputs(mode){return outputs(mode==='fc'?'nes':'sfc');}
+ function comboFree(trigger,m,mode){if(!integer(trigger,0,15)||m.bindings[trigger]!==undefined)return false;var mm=m.menu||{};if(trigger===mm.pause||trigger===mm.confirm||trigger===mm.back)return false;return modeOutputs(mode).indexOf(trigger)<0;}
  function Router(send){this.send=send;this.sources={};this.held={};this.turbo={};}
  Router.prototype.output=function(player,outputs,down){for(var i=0;i<outputs.length;i++){var k=player+':'+outputs[i],n=this.held[k]||0;if(down){this.held[k]=n+1;if(!n)this.send(player,outputs[i],true);}else if(n){if(n===1){delete this.held[k];this.send(player,outputs[i],false);}else this.held[k]=n-1;}}};
  Router.prototype.release=function(){var self=this;Object.keys(this.held).forEach(function(k){var a=k.split(':');self.send(Number(a[0]),Number(a[1]),false);});this.sources={};this.held={};this.turbo={};};
@@ -31,10 +55,17 @@
   var outputs=null;(mapping.combos||[]).forEach(function(c){if(c.trigger===source)outputs=c.outputs.slice();});if(!outputs){var b=mapping.bindings&&mapping.bindings[source];outputs=[b===undefined?source:b];}this.sources[key]=outputs;this.output(player,outputs,true);
  };
  function deadZone(config,identity){var z=config.deadZones&&config.deadZones[identity];return typeof z==='number'?z:.35;}
- function migrate(value){var c=Object.assign(defaults(),clone(value)),recovered=[];if(c.schema!==1)throw Error('设置版本不支持');['global','games','devices','calibration','deadZones','deviceInputs','updates'].forEach(function(k){if(!object(c[k])){c[k]={};recovered.push(k);}});try{menu(c.menu);}catch(e){c.menu=defaults().menu;recovered.push('menu');}
+ function migrate(value){var c=Object.assign(defaults(),clone(value)),recovered=[];if(c.schema!==1)throw Error('设置版本不支持');['global','games','modes','devices','calibration','deadZones','deviceInputs','updates'].forEach(function(k){if(!object(c[k])){c[k]={};recovered.push(k);}});try{menu(c.menu);}catch(e){c.menu=defaults().menu;recovered.push('menu');}
   function check(m,global){var probe=defaults();if(global)probe.global[1]=m;else probe.games['aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa']={1:m};validConfig(probe);}
   Object.keys(c.global).forEach(function(p){try{if(!/^[12]$/.test(p))throw Error();check(c.global[p],true);}catch(e){delete c.global[p];recovered.push('global:'+p);}});
   Object.keys(c.games).forEach(function(h){if(!/^[a-f0-9]{64}$/.test(h)||!object(c.games[h])){delete c.games[h];recovered.push('game:'+h);return;}Object.keys(c.games[h]).forEach(function(p){try{if(!/^[12]$/.test(p))throw Error();check(c.games[h][p]);}catch(e){delete c.games[h][p];recovered.push('game:'+h+':'+p);}});});
+  Object.keys(c.modes).forEach(function(mode){
+   if(modes.indexOf(mode)<0||!object(c.modes[mode])){delete c.modes[mode];recovered.push('modes:'+mode);return;}
+   Object.keys(c.modes[mode]).forEach(function(p){
+    var probe=defaults();probe.modes[mode]={};probe.modes[mode][p]=c.modes[mode][p];
+    try{validConfig(probe);}catch(e){delete c.modes[mode][p];recovered.push('modes:'+mode+':'+p);}
+   });
+  });
   var seen={};Object.keys(c.devices).forEach(function(id){var p=c.devices[id];if(!integer(p,0,2)||(p&&seen[p])){delete c.devices[id];recovered.push('device:'+id);}else if(p)seen[p]=true;});
   Object.keys(c.calibration).forEach(function(p){var probe=defaults();probe.calibration[p]=c.calibration[p];try{validConfig(probe);}catch(e){delete c.calibration[p];recovered.push('calibration:'+p);}});Object.keys(c.deadZones).forEach(function(k){var z=c.deadZones[k];if(typeof z!=='number'||!isFinite(z)||z<.1||z>.7){delete c.deadZones[k];recovered.push('deadZone:'+k);}});Object.keys(c.deviceInputs).forEach(function(id){try{validDeviceInput(c.deviceInputs[id]);}catch(e){delete c.deviceInputs[id];recovered.push('deviceInput:'+id);}});validConfig(c);return {config:c,recovered:recovered};}
  function version(v){if(typeof v!=='string'||!/^\d+\.\d+\.\d+$/.test(v))throw Error('版本号格式无效');var parts=v.split('.').map(Number);if(v.length>32||parts.some(function(n){return !integer(n,0,2147483647);}))throw Error('版本号超出有效范围');return parts;}
@@ -46,5 +77,5 @@
   manifest.games.forEach(function(g){if(!g||!/^[a-z0-9-]{1,100}$/.test(g.id)||ids[g.id]||!paths[g.path]||paths[g.path].sha256!==g.hash||paths[g.path].bytes!==g.bytes||hashes[g.hash]||typeof g.title!=='string'||!g.title.length||g.title.length>100||['nes','gba','md','sfc','neogeo','cps1','cps2','konami','pgm','sega','irem'].indexOf(g.system)<0)throw Error('游戏目录与文件不匹配');if(g.system!=='nes'&&(typeof g.engineId!=='string'||!/^[a-z0-9-]{1,100}$/.test(g.engineId)||!/^[a-f0-9]{64}$/.test(g.coreHash)))throw Error('缺少匹配的模拟核心标识');if(g.system!=='nes'&&!(installed||[]).some(function(x){return x.engineId===g.engineId&&x.coreHash===g.coreHash;}))throw Error('模拟核心不匹配，请先更新游戏大厅');if(g.bios){var sibling=g.path.slice(0,g.path.lastIndexOf('/')+1)+g.bios;if(!safePath(g.bios)||g.bios.indexOf('/')>=0||!paths[sibling]||paths[sibling].sha256!==g.biosHash)throw Error('缺少配套BIOS或校验不匹配');}if(g.dependencies&&!Array.isArray(g.dependencies))throw Error('依赖清单格式无效');['version','aliases','genre','players','group','art'].forEach(function(k){if(g[k]!==undefined&&(typeof g[k]!=='string'||g[k].length>500))throw Error('游戏资料字段无效');});if(g.art&&!safePath(g.art))throw Error('封面路径无效');if((installed||[]).some(function(x){return x.id===g.id&&x.hash!==g.hash;}))throw Error('版本标识冲突，请保留不同版本的独立标识');ids[g.id]=true;hashes[g.hash]=true;if((installed||[]).some(function(x){return x.hash===g.hash;}))duplicates++;(g.dependencies||[]).forEach(function(path){if(!paths[path])throw Error('缺少配套依赖：'+path);});});return {games:manifest.games.length,duplicates:duplicates,added:manifest.games.length-duplicates,bytes:bytes,requiredBytes:bytes*2+10485760};
  }
  function axisTargets(mapping,physical){var result=[];[16,17].forEach(function(logical){if(((mapping.axes||{})[logical]===undefined?logical-16:mapping.axes[logical])===physical)result=result.concat(logical===16?[6,7]:[4,5]);});return result;}
- return {physicalButton:physicalButton,inputName:inputName,deviceInput:deviceInput,deviceLabel:deviceLabel,migrate:migrate,deadZone:deadZone,axisTargets:axisTargets,order:[4,5,6,7,16,17,18,19,0,1,8,9,10,11,12,13,14,15,3,2],names:names,defaults:defaults,validConfig:validConfig,effective:effective,axis:axis,assignments:assignments,outputs:outputs,comboFree:comboFree,Router:Router,compare:compare,release:release,safePath:safePath,pack:pack,clone:clone};
+ return {physicalButton:physicalButton,inputName:inputName,deviceInput:deviceInput,deviceLabel:deviceLabel,migrate:migrate,deadZone:deadZone,axisTargets:axisTargets,order:[4,5,6,7,16,17,18,19,0,1,8,9,10,11,12,13,14,15,3,2],names:names,defaults:defaults,validConfig:validConfig,effective:effective,controllerMode:controllerMode,modeProfile:modeProfile,legacyProfile:legacyProfile,modeMapping:modeMapping,modeOutputs:modeOutputs,axis:axis,assignments:assignments,outputs:outputs,comboFree:comboFree,Router:Router,compare:compare,release:release,safePath:safePath,pack:pack,clone:clone};
 }));
