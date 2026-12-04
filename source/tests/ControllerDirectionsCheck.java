@@ -1,0 +1,6 @@
+import org.childhood.arcade.ControllerDirections;
+public class ControllerDirectionsCheck {
+ static void check(boolean condition,String s){if(!condition)throw new AssertionError(s);}
+ static boolean none(boolean[] b){return !b[0]&&!b[1]&&!b[2]&&!b[3];}
+ public static void main(String[] a){boolean[] n=new boolean[4];check(none(ControllerDirections.update(0,0,-.53f,.49f,n)),"biased idle must be neutral");boolean[] left=ControllerDirections.update(0,0,-1,0,n);check(left[2],"stick left");check(none(ControllerDirections.update(0,0,-.53f,.49f,left)),"release after stick motion");boolean[] hat=ControllerDirections.update(-1,0,-.53f,.49f,n);check(hat[2],"hat left");check(none(ControllerDirections.update(0,0,-.53f,.49f,hat)),"hat release with biased stick");boolean[] right=ControllerDirections.update(1,0,-1,0,left);check(right[3]&&!right[2],"hat takes priority");boolean[] d=ControllerDirections.update(0,0,.707f,-.707f,n);check(d[0]&&d[3],"diagonal stick");boolean[] h=ControllerDirections.update(0,0,.62f,0,right);check(h[3],"hysteresis holds");check(none(ControllerDirections.update(0,0,.59f,0,h)),"hysteresis releases");check(none(ControllerDirections.update(Float.NaN,0,Float.POSITIVE_INFINITY,0,n)),"invalid axes neutral");System.out.println("PASS 9 direction and release cases");}
+}

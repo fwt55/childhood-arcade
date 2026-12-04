@@ -1,0 +1,1 @@
+{"schema":1,"system":"arcade","adapter":"fba-cpu-v1","id":"tg_acrush","name":"tg_acrush","entries":[{"title":"Infinite Balls","original":"Infinite Balls","options":[{"index":0,"label":"关闭","writes":[]},{"index":1,"label":"开启","writes":[[0,2031686,3]]}],"id":"a6029b527585e6b1"}]}

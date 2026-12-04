@@ -1,0 +1,4 @@
+金手指数据改编自 libretro/libretro-database 及其贡献者，CC BY-SA 4.0。
+https://github.com/libretro/libretro-database/tree/ede7f0e392cc58af98e9755363bafa3e0bc6bc01
+改动：筛选内核支持格式、去重、部分中文名称、建立精确校验索引；大厅魂斗罗30命版单独绑定。
+本目录数据及其改编遵循 CC BY-SA 4.0；完整许可见 LICENSE-libretro-database.txt。

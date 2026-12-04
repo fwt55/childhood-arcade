@@ -43,6 +43,10 @@ public class MainActivity extends Activity implements InputManager.InputDeviceLi
     private boolean fallbackBackupActive;
     private boolean fallbackFileActive;
     private InputManager inputs;
+    private LibraryJobs libraryJobs;
+    private volatile String importedCheck="{\"phase\":\"idle\"}";
+    private final java.util.concurrent.atomic.AtomicBoolean importedChecking=new java.util.concurrent.atomic.AtomicBoolean();
+    private final UpdateCheck updateChecks=new UpdateCheck();
     private final HashMap<Integer, boolean[]> axes = new HashMap<Integer, boolean[]>();
     private final HashMap<Integer, float[]> sentAxes = new HashMap<Integer, float[]>();
     private final HashMap<Integer, boolean[]> triggers=new HashMap<Integer, boolean[]>();
@@ -62,7 +66,7 @@ public class MainActivity extends Activity implements InputManager.InputDeviceLi
         File recovery=new File(getFilesDir(),"store.previous");
         if(!storeDir.exists()&&recovery.exists())recovery.renameTo(storeDir);
         storeDir.mkdirs();
-        resources=new HallResources(this);usbBrowser=new UsbPackageBrowser(this);
+        resources=new HallResources(this);usbBrowser=new UsbPackageBrowser(this);libraryJobs=new LibraryJobs(this,resources,usbBrowser);
         WebView.setWebContentsDebuggingEnabled(false);
         getSharedPreferences("deployment",0).edit().putBoolean("page_loaded",false).remove("health").remove("health_at").apply();
         web=new WebView(this);
@@ -85,6 +89,11 @@ public class MainActivity extends Activity implements InputManager.InputDeviceLi
                 if(address.startsWith("https://appassets.androidplatform.net/assets/")){
                     String asset=request.getUrl().getPath().substring("/assets/".length());
                     if(asset.contains("..")||asset.startsWith("/"))return new WebResourceResponse("text/plain","UTF-8",new ByteArrayInputStream(new byte[0]));
+                    if(asset.matches("(?:user-art|packed-art)/[a-f0-9]{64}\\.(?:png|jpg|webp)")){
+                        String name=asset.substring(asset.indexOf('/')+1),type=name.endsWith(".png")?"image/png":name.endsWith(".webp")?"image/webp":"image/jpeg";
+                        try{File image=asset.startsWith("user-art/")?new File(getFilesDir(),"library-covers/"+name):resources.resolve(name.substring(0,64));if(image!=null&&image.isFile())return new WebResourceResponse(type,null,new FileInputStream(image));}catch(Exception ignored){}
+                        return new WebResourceResponse("text/plain","UTF-8",404,"Not Found",null,new ByteArrayInputStream(new byte[0]));
+                    }
                     String mime=asset.endsWith(".js")?"text/javascript":asset.endsWith(".css")?"text/css":asset.endsWith(".html")?"text/html":asset.endsWith(".wasm")?"application/wasm":asset.endsWith(".svg")?"image/svg+xml":asset.endsWith(".png")?"image/png":asset.endsWith(".ttf")?"font/ttf":"application/octet-stream";
                     try{return new WebResourceResponse(mime,(mime.startsWith("text/")?"UTF-8":null),getAssets().open(asset));}catch(IOException e){return new WebResourceResponse("text/plain","UTF-8",404,"Not Found",null,new ByteArrayInputStream(new byte[0]));}
                 }
@@ -124,7 +133,7 @@ public class MainActivity extends Activity implements InputManager.InputDeviceLi
     @Override public void onWindowFocusChanged(boolean focused){super.onWindowFocusChanged(focused);if(focused)hideSystemUI();else js("Arcade.lifecyclePause()");}
     @Override protected void onPause(){if(startBusy)startCancelled=true;else if(nativeNes!=null)nativeNes.pause();super.onPause();js("Arcade.lifecyclePause()");}
     @Override protected void onResume(){super.onResume();if(web!=null)js("Arcade.updateResumed&&Arcade.updateResumed()");}
-    @Override protected void onDestroy(){if(usbBrowser!=null)usbBrowser.close();if(resources!=null)resources.cancel();if(startBusy)startCancelled=true;else if(nativeNes!=null)nativeNes.close();if(inputs!=null)inputs.unregisterInputDeviceListener(this);if(web!=null){web.removeJavascriptInterface("NativeArcade");web.destroy();web=null;}super.onDestroy();}
+    @Override protected void onDestroy(){if(libraryJobs!=null)libraryJobs.close();updateChecks.close();if(usbBrowser!=null)usbBrowser.close();if(resources!=null)resources.cancel();if(startBusy)startCancelled=true;else if(nativeNes!=null)nativeNes.close();if(inputs!=null)inputs.unregisterInputDeviceListener(this);if(web!=null){web.removeJavascriptInterface("NativeArcade");web.destroy();web=null;}super.onDestroy();}
     private boolean gamepad(KeyEvent event){InputDevice d=event.getDevice();int sources=d==null?0:d.getSources();int key=event.getKeyCode();return ControllerCompatibility.isGamepad(event.getSource(),sources,key,event.getDeviceId());}
     private final java.util.HashMap<Integer,String> announcedControllerKeys=new java.util.HashMap<Integer,String>();
     private void announceControllers(){for(int id:InputDevice.getDeviceIds()){InputDevice d=InputDevice.getDevice(id);if(d!=null&&ControllerCompatibility.hasPadSource(d.getSources())){int p=player(id);String key=controllerKey(id);if(!key.equals(announcedControllerKeys.get(id))){announcedControllerKeys.put(id,key);js("Arcade.nativeRegister("+id+","+p+","+JSONObject.quote(key)+")");}}}}
@@ -132,9 +141,9 @@ public class MainActivity extends Activity implements InputManager.InputDeviceLi
     private String controllerKey(int id){
         InputDevice device=InputDevice.getDevice(id);if(device==null)return "安卓输入设备 "+id;
         String raw=rawControllerKey(device);if(!ControllerCompatibility.hasPadSource(device.getSources()))return raw;
-        JSONObject profiles=controllerConfig.optJSONObject("deviceInputs");if(profiles==null)return raw;
+        JSONObject profiles=controllerConfig.optJSONObject("deviceInputs"),roles=controllerConfig.optJSONObject("deviceRoles");if(roles!=null&&roles.has(raw))return raw;if(profiles==null)profiles=new JSONObject();
         java.util.ArrayList<String> learned=new java.util.ArrayList<String>(),siblings=new java.util.ArrayList<String>(),active=new java.util.ArrayList<String>();
-        java.util.Iterator<String> keys=profiles.keys();while(keys.hasNext())learned.add(keys.next());
+        java.util.Iterator<String> keys=profiles.keys();while(keys.hasNext())learned.add(keys.next());if(roles!=null){keys=roles.keys();while(keys.hasNext()){String roleKey=keys.next();if(!learned.contains(roleKey))learned.add(roleKey);}}
         for(int otherId:InputDevice.getDeviceIds()){
             InputDevice other=InputDevice.getDevice(otherId);if(other==null)continue;
             if(ControllerCompatibility.hasPadSource(other.getSources()))active.add(rawControllerKey(other));
@@ -142,10 +151,18 @@ public class MainActivity extends Activity implements InputManager.InputDeviceLi
         }
         return ControllerCompatibility.reconnectKey(raw,learned.toArray(new String[0]),siblings.toArray(new String[0]),active.toArray(new String[0]));
     }
+    private boolean hallOnly(int id){JSONObject roles=controllerConfig.optJSONObject("deviceRoles");return roles!=null&&"hall".equals(roles.optString(controllerKey(id)));}
+    private int registerController(int id,int value){
+        players.put(id,value);String key=controllerKey(id);
+        if(!key.equals(announcedControllerKeys.get(id))){announcedControllerKeys.put(id,key);js("Arcade.nativeRegister("+id+","+value+","+JSONObject.quote(key)+")");}
+        return value;
+    }
     private int player(int id){
-        Integer existing=players.get(id);if(existing!=null&&(existing!=0||nativeNes==null||!nativeNes.supportsFourPlayers()))return existing;
-        int value=!players.containsValue(1)?1:!players.containsValue(2)?2:0;players.put(id,value);
-        String key=controllerKey(id);announcedControllerKeys.put(id,key);js("Arcade.nativeRegister("+id+","+value+","+JSONObject.quote(key)+")");return value;
+        // Even keyboard-source interfaces need their stable identity announced before key forwarding.
+        if(hallOnly(id))return registerController(id,0);
+        JSONObject effective=controllerConfig.optJSONObject("effectiveDevices");if(effective!=null&&effective.has(controllerKey(id)))return registerController(id,effective.optInt(controllerKey(id),0));
+        Integer existing=players.get(id);if(existing!=null&&existing>0)return registerController(id,existing);
+        return registerController(id,!players.containsValue(1)?1:!players.containsValue(2)?2:0);
     }
     @Override public boolean dispatchKeyEvent(KeyEvent e){
         int c=e.getKeyCode();
@@ -165,6 +182,11 @@ public class MainActivity extends Activity implements InputManager.InputDeviceLi
             // Preserve digital hats, but suppress noisy analog rest values before merging.
             boolean[] old=axes.get(e.getDeviceId());if(old==null)old=new boolean[4];
             int p=player(e.getDeviceId());
+            if(hallOnly(e.getDeviceId())){
+                boolean[] now=ControllerDirections.update(e.getAxisValue(MotionEvent.AXIS_HAT_X),e.getAxisValue(MotionEvent.AXIS_HAT_Y),0,0,old);
+                for(int i=0;i<4;i++)if(now[i]!=old[i])js("Arcade.nativeKey("+(19+i)+","+now[i]+","+e.getDeviceId()+",true,false)");axes.put(e.getDeviceId(),now);
+                float[] values={e.getAxisValue(MotionEvent.AXIS_X),e.getAxisValue(MotionEvent.AXIS_Y)},sent=sentAxes.get(e.getDeviceId());if(sent==null)sent=new float[]{Float.NaN,Float.NaN};for(int i=0;i<2;i++)if(Float.isNaN(sent[i])||Math.abs(values[i]-sent[i])>=.025f){sent[i]=values[i];js("Arcade.nativeAxis("+i+","+values[i]+","+e.getDeviceId()+")");}sentAxes.put(e.getDeviceId(),sent);return true;
+            }
             JSONObject assigned=controllerConfig.optJSONObject("effectiveDevices");if(assigned!=null)p=assigned.optInt(controllerKey(e.getDeviceId()),p);
             float[] values={e.getAxisValue(MotionEvent.AXIS_X),e.getAxisValue(MotionEvent.AXIS_Y),e.getAxisValue(MotionEvent.AXIS_Z),e.getAxisValue(MotionEvent.AXIS_RZ)};
             synchronized(rawAxes){rawAxes.put(e.getDeviceId(),values.clone());}
@@ -179,7 +201,7 @@ public class MainActivity extends Activity implements InputManager.InputDeviceLi
     }
     @Override public void onInputDeviceAdded(int id){announceControllers();}
     @Override public void onInputDeviceChanged(int id){announceControllers();}
-    @Override public void onInputDeviceRemoved(int id){announcedControllerKeys.remove(id);axes.remove(id);sentAxes.remove(id);triggers.remove(id);synchronized(rawAxes){rawAxes.remove(id);}Integer p=players.remove(id);if(p!=null&&p>0&&nativeNes!=null&&nativeNes.isRunning())nativeNes.pause();js("Arcade.nativeDisconnected("+id+")");}
+    @Override public void onInputDeviceRemoved(int id){String key=announcedControllerKeys.remove(id);axes.remove(id);sentAxes.remove(id);triggers.remove(id);synchronized(rawAxes){rawAxes.remove(id);}Integer p=players.remove(id);if(p!=null&&p>0&&!announcedControllerKeys.containsValue(key)&&nativeNes!=null&&nativeNes.isRunning())nativeNes.pause();js("Arcade.nativeDisconnected("+id+")");}
     @Override protected void onActivityResult(int request,int result,Intent data){
         super.onActivityResult(request,result,data);if(request==UsbPackageBrowser.TREE||request==UsbPackageBrowser.ALL_FILES)usbBrowser.result(request,result,data);
         if(request==43||request==44)HallUpdates.result(this,request,result,data);
@@ -193,9 +215,15 @@ public class MainActivity extends Activity implements InputManager.InputDeviceLi
     private void deleteTree(File file){if(file.isDirectory()){File[] children=file.listFiles();if(children!=null)for(File child:children)deleteTree(child);}file.delete();}
     public class Bridge {
         @JavascriptInterface public String platformInfo(){try{return new JSONObject().put("api",android.os.Build.VERSION.SDK_INT).put("version",getPackageManager().getPackageInfo(getPackageName(),0).versionName).put("versionCode",getPackageManager().getPackageInfo(getPackageName(),0).versionCode).put("model",android.os.Build.MANUFACTURER+" "+android.os.Build.MODEL).put("android",android.os.Build.VERSION.RELEASE).put("abi",android.os.Build.CPU_ABI).toString();}catch(Exception ignored){return "{}";}}
-        @JavascriptInterface public void configureControllers(String json){try{controllerConfig=new JSONObject(json);runOnUiThread(new Runnable(){public void run(){axes.clear();sentAxes.clear();announceControllers();}});}catch(Exception ignored){}}
-        @JavascriptInterface public String controllerSnapshot(){JSONArray rows=new JSONArray();synchronized(rawAxes){for(Integer id:rawAxes.keySet())try{JSONArray a=new JSONArray();for(float v:rawAxes.get(id))a.put(v);rows.put(new JSONObject().put("id",id).put("key",controllerKey(id)).put("player",players.containsKey(id)?players.get(id):1).put("axes",a));}catch(Exception ignored){}}return rows.toString();}
-        @JavascriptInterface public String beginUsbScan(){return usbBrowser.scan();}
+        @JavascriptInterface public void configureControllers(String json){try{controllerConfig=new JSONObject(json);runOnUiThread(new Runnable(){public void run(){axes.clear();sentAxes.clear();for(Integer id:players.keySet())if(hallOnly(id))players.put(id,0);announceControllers();}});}catch(Exception ignored){}}
+        @JavascriptInterface public String controllerSnapshot(){JSONArray rows=new JSONArray();synchronized(rawAxes){for(Integer id:rawAxes.keySet())try{if(hallOnly(id))continue;JSONArray a=new JSONArray();for(float v:rawAxes.get(id))a.put(v);rows.put(new JSONObject().put("id",id).put("key",controllerKey(id)).put("player",players.containsKey(id)?players.get(id):1).put("axes",a));}catch(Exception ignored){}}return rows.toString();}
+        @JavascriptInterface public String beginGamesScan(){return usbBrowser.scanGames();}
+        @JavascriptInterface public String gamesScanStatus(int page,String filter){return usbBrowser.gamesStatus(page,filter);}
+        @JavascriptInterface public String stopGamesScan(){return usbBrowser.stopGames();}
+        @JavascriptInterface public String beginLibraryJob(String operation,String payload){try{if(startBusy||nativeNes.isRunning())return "{\"error\":\"请先退出游戏，再管理资源\"}";return libraryJobs.begin(operation,payload);}catch(Exception e){try{return new JSONObject().put("error",e.getMessage()).toString();}catch(Exception ignored){return "{\"error\":\"游戏库操作无法开始\"}";}}}
+        @JavascriptInterface public String libraryJobStatus(String ticket){return libraryJobs.status(ticket);}
+        @JavascriptInterface public void cancelLibraryJob(String ticket){libraryJobs.cancel(ticket);}
+        @JavascriptInterface public String beginUsbScan(){return usbBrowser.scanPacks();}
         @JavascriptInterface public String usbScanStatus(){return usbBrowser.status();}
         @JavascriptInterface public String browseUsbDirectory(String token){return usbBrowser.browse(token);}
         @JavascriptInterface public String selectUsbPack(String token){return usbBrowser.select(token);}
@@ -205,18 +233,24 @@ public class MainActivity extends Activity implements InputManager.InputDeviceLi
         @JavascriptInterface public String resourceVersion(){try{return resources.version();}catch(Exception e){return "";}}
         @JavascriptInterface public String resourcePresence(String json){try{return resources.presence(json);}catch(Exception e){return "{}";}}
         @JavascriptInterface public String importedGames(){try{return resources.games().toString();}catch(Exception e){return "[]";}}
-        @JavascriptInterface public String readPacked(String hash){try{if(!hash.matches("[a-f0-9]{64}"))return null;File f=resources.resolve(hash);return f==null?null:Base64.encodeToString(readAll(new FileInputStream(f),8*1024*1024),Base64.NO_WRAP);}catch(Exception e){return null;}}
+        @JavascriptInterface public String readPacked(String hash){try{if(!hash.matches("[a-f0-9]{64}"))return null;File f=resources.resolve(hash);if(f!=null)return Base64.encodeToString(readAll(new FileInputStream(f),8*1024*1024),Base64.NO_WRAP);for(String key:new String[]{"packed:"+hash,"rom:"+hash}){String text=readStore(key);if(text!=null){Object value=new org.json.JSONTokener(text).nextValue();if(value instanceof String)return (String)value;}}return null;}catch(Exception e){return null;}}
         @JavascriptInterface public String beginPackImport(){resources.waiting();runOnUiThread(new Runnable(){public void run(){Intent i=new Intent(Intent.ACTION_OPEN_DOCUMENT);i.addCategory(Intent.CATEGORY_OPENABLE);i.setType("application/zip");fallbackPackActive=false;try{startActivityForResult(i,PICK_PACK);}catch(ActivityNotFoundException e){fallbackPackActive=true;new LegacyPackPicker(MainActivity.this).start();}}});return resources.status();}
         @JavascriptInterface public String beginResourceUpdate(final String json){resources.waiting();new Thread(new Runnable(){public void run(){File zip=new File(getCacheDir(),"download-resources.zip");try{JSONObject r=new JSONObject(json);long bytes=r.getLong("bytes");if(bytes<1||bytes>2147483647L||getCacheDir().getUsableSpace()<bytes*2+10485760)throw new IOException("本机剩余空间不足");resources.downloading(0,bytes);long received=HallUpdates.downloadFile(r.getString("url"),zip,bytes,new HallUpdates.Progress(){public void received(long n,long total){resources.downloading(n,total);}});if(received!=bytes||!HallUpdates.fileDigest(zip).equals(r.getString("sha256")))throw new IOException("资源下载校验失败");resources.prepare(Uri.fromFile(zip));}catch(Exception e){zip.delete();resources.fail(e.getMessage());}}},"resource-download").start();return resources.status();}
         @JavascriptInterface public String packImportStatus(){return resources.status();}
         @JavascriptInterface public String commitPackImport(){return resources.commit();}
         @JavascriptInterface public void cancelPackImport(){resources.cancel();}
         @JavascriptInterface public void setSmoothing(boolean value){nativeNes.setSmoothing(value);}
+        @JavascriptInterface public void setVideoFilter(String value){nativeNes.setVideoFilter(value);}
+        @JavascriptInterface public String beginUpdateCheck(String url){try{return updateChecks.begin(url);}catch(Exception e){return "{\"error\":\"暂时无法检查更新，请重试\"}";}}
+        @JavascriptInterface public String pollUpdateCheck(String ticket){return updateChecks.poll(ticket);}
+        @JavascriptInterface public void cancelUpdateCheck(String ticket){updateChecks.cancel(ticket);}
         @JavascriptInterface public String fetchUpdate(String url){try{return new String(HallUpdates.download(url,2097152),"UTF-8");}catch(Exception e){return "{\"error\":\"更新清单无法读取，请检查网络后重试\"}";}}
         @JavascriptInterface public String prepareAppUpdate(String json){return HallUpdates.prepare(MainActivity.this,json);}
         @JavascriptInterface public void beginAppUpdate(String json){HallUpdates.begin(MainActivity.this,json);}
         @JavascriptInterface public String appUpdateStatus(){return HallUpdates.status(MainActivity.this);}
         @JavascriptInterface public void completeAppUpdate(){HallUpdates.complete(MainActivity.this);}
+        @JavascriptInterface public void beginImportedCheck(){if(!importedChecking.compareAndSet(false,true))return;importedCheck="{\"phase\":\"checking\"}";new Thread(new Runnable(){public void run(){try{String error=resources.verifyInstalled();importedCheck=new JSONObject().put("phase","done").put("error",new JSONArray("["+error+"]").get(0)).toString();}catch(Exception e){try{importedCheck=new JSONObject().put("phase","done").put("error",e.getMessage()).toString();}catch(Exception ignored){importedCheck="{\"phase\":\"done\",\"error\":\"资源核验失败\"}";}}finally{importedChecking.set(false);}}},"installed-resource-check").start();}
+        @JavascriptInterface public String importedCheckStatus(){return importedCheck;}
         @JavascriptInterface public String verifyImportedResources(){try{return resources.verifyInstalled();}catch(Exception e){return JSONObject.quote(e.getMessage());}}
         @JavascriptInterface public String checkGame(String json){try{JSONObject g=new JSONObject(json);File f=resources.resolve(g.getString("hash"));String hash;if(f!=null)hash=HallUpdates.fileDigest(f);else if(g.optString("system","nes").equals("nes"))hash=HallUpdates.streamDigest(getAssets().open(g.getString("path")));else {String path=g.getString("path");if(path.contains("..")||path.startsWith("/"))throw new IOException("路径无效");f=new File(getFilesDir(),path);hash=HallUpdates.fileDigest(f);}if(!hash.equals(g.getString("hash")))return JSONObject.quote(g.getString("title")+"：校验失败");String dependency=HallResources.dependencyError(g,f);return dependency==null?"null":JSONObject.quote(g.getString("title")+"："+dependency);}catch(Exception e){return JSONObject.quote("文件缺失或无法读取");}}
 
@@ -224,7 +258,7 @@ public class MainActivity extends Activity implements InputManager.InputDeviceLi
         @JavascriptInterface public String beginGameStart(final String json){
             synchronized(startLock){if(startBusy)return "{\"error\":\"上一次启动仍在收尾，请稍后重试\"}";startBusy=true;startCancelled=false;startResult="{}";final int ticket=++startTicket;
                 new Thread(new Runnable(){public void run(){try{JSONObject request=new JSONObject(json),g=request.getJSONObject("game");String kind=request.getString("kind"),hash=g.getString("hash"),path=g.getString("path");nativeNes.startStage("检查资源");
-                    if(!kind.equals("nes")){File main=resources.resolve(hash);if(main==null){if(path.contains("..")||path.startsWith("/"))throw new IOException("资源路径无效");main=new File(getFilesDir(),path);}if(!main.isFile())throw new IOException("游戏资源尚未安装，请先导入标准资源包");String dependency=HallResources.dependencyError(g,main);if(dependency!=null)throw new IOException(dependency);}
+                    if(!kind.equals("nes")){File main=resources.resolve(hash);if(main==null){if(path.contains("..")||path.startsWith("/"))throw new IOException("资源路径无效");main=new File(getFilesDir(),path);}if(!main.isFile())throw new IOException("游戏资源尚未安装，请先导入游戏资源");String dependency=HallResources.dependencyError(g,main);if(dependency!=null)throw new IOException(dependency);}
                     if(startCancelled)throw new IOException("已取消游戏启动");String name=path.substring(path.lastIndexOf('/')+1);
                     String loaded=kind.equals("sfc")?nativeNes.loadSfc(name,hash):kind.equals("md")?nativeNes.loadMd(name,hash):kind.equals("gba")?nativeNes.loadGba(name,hash):kind.equals("arcade")?nativeNes.loadArcade(name,hash):nativeNes.load(request.getString("data"),hash);
                     startResult=loaded;
@@ -251,6 +285,9 @@ public class MainActivity extends Activity implements InputManager.InputDeviceLi
         @JavascriptInterface public String nativeNesRestore(String value){return nativeNes.restore(value);}
         @JavascriptInterface public String nativeNesImage(){return nativeNes.image();}
         @JavascriptInterface public String nativeNesStats(){return nativeNes.stats();}
+        @JavascriptInterface public boolean nativeStateCompatible(String previous,String current,String hash){return NativeCoreIdentity.stateCompatible(previous,current,hash);}
+        @JavascriptInterface public String nativeCheatInfo(boolean fingerprint){return nativeNes.cheatInfo(fingerprint);}
+        @JavascriptInterface public String nativeCheatApply(String json){return nativeNes.applyCheats(json);}
         @JavascriptInterface public String readAsset(String path){if(path==null||!path.matches("roms/[a-z0-9-]+\\.nes"))return null;try{return Base64.encodeToString(readAll(getAssets().open(path),8*1024*1024),Base64.NO_WRAP);}catch(Exception e){return null;}}
         @JavascriptInterface public String readStore(String key){synchronized(storeLock){try{File f=keyFile(storeDir,key);if(!f.exists())return null;return new String(readAll(new AtomicFile(f).openRead(),32*1024*1024),"UTF-8");}catch(Exception e){return "{\"__readError\":true}";}}}
         @JavascriptInterface public boolean writeStore(String key,String value){synchronized(storeLock){try{if(value==null||value.length()>32*1024*1024)return false;new JSONObject("{\"value\":"+value+"}");atomicWrite(keyFile(storeDir,key),value);return true;}catch(Exception e){return false;}}}

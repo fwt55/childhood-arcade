@@ -1,0 +1,1 @@
+{"schema":1,"system":"arcade","adapter":"fba-cpu-v1","id":"gtmr2","name":"gtmr2","entries":[{"title":"无限时间","original":"Infinite Time","options":[{"index":0,"label":"关闭","writes":[]},{"index":1,"label":"开启","writes":[[0,1063719,0],[0,1063720,0],[0,1063721,0]]}],"id":"3ef1a195e31e93f8"}]}

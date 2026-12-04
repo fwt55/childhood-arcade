@@ -1,0 +1,1 @@
+{"schema":1,"system":"arcade","adapter":"fba-cpu-v1","id":"moonqsr","name":"moonqsr","entries":[{"title":"Infinite Fuel","original":"Infinite Fuel","options":[{"index":0,"label":"关闭","writes":[]},{"index":1,"label":"开启","writes":[[0,32903,248]]}],"id":"76193881705bde3a"}]}

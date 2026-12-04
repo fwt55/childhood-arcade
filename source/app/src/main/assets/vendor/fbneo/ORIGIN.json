@@ -1,0 +1,9 @@
+{
+  "coreArchive": "https://cdn.emulatorjs.org/4.0.12/data/cores/fbneo-legacy-wasm.data",
+  "coreArchiveSha256": "a20a37be03dc45133a2086735ff006a36f382b8f01b1a5c1375025b862257820",
+  "mvpWasmSha256": "31345c479c90c97252035c4ed212b5ca58695ad4829e03bfa7f292339a71ab4e",
+  "runtimeWrapper": "ES5 factory using Babel; wasm sign-extension lowered with Binaryen. No game ROM modification. Binaryen 132 -Oz --strip-debug after lowering.",
+  "engine": "fbneo-ejs4012-mvp-v1",
+  "license": "FBNeo non-commercial terms; RetroArch/Emscripten frontend code retains upstream licenses. Optional runtime excluded from public source ZIP.",
+  "runtimeSha256": "0670e7c0f52b86bc615c5050d93201358408462de54ff29f3f31b28d32377381"
+}

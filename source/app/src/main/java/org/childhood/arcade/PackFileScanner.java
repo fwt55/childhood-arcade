@@ -15,6 +15,9 @@ final class PackFileScanner {
  static boolean inside(File root,File entry)throws IOException {String r=root.getCanonicalPath(),p=entry.getCanonicalPath();return p.equals(r)||p.startsWith(r+File.separator);}
  static boolean zip(File f){return f.isFile()&&f.getName().toLowerCase(Locale.US).endsWith(".zip");}
  static Result scan(File root,int maxDepth,int maxEntries,int maxResults,long millis,Stop stop)throws IOException {
+  return scan(root,maxDepth,maxEntries,maxResults,millis,stop,false);
+ }
+ static Result scan(File root,int maxDepth,int maxEntries,int maxResults,long millis,Stop stop,boolean games)throws IOException {
   Result out=new Result();ArrayDeque<File> dirs=new ArrayDeque<File>();ArrayDeque<Integer> depths=new ArrayDeque<Integer>();HashSet<String> seen=new HashSet<String>();dirs.add(root);depths.add(0);long until=System.nanoTime()+millis*1000000L;
   while(!dirs.isEmpty()){
    if(stop.stopped())break;if(System.nanoTime()>until){out.limited=true;break;}
@@ -22,7 +25,7 @@ final class PackFileScanner {
    File[] all=dir.listFiles();if(all==null){out.unreadable++;continue;}Arrays.sort(all,ORDER);
    for(File f:all){if(stop.stopped())return out;if(++out.examined>maxEntries||out.zips.size()>=maxResults||System.nanoTime()>until){out.limited=true;return out;}
     if(f.isHidden()||OMIT.contains(f.getName().toLowerCase(Locale.US))||!inside(root,f))continue;
-    if(zip(f))out.zips.add(f);else if(f.isDirectory()){if(depth<maxDepth){dirs.add(f);depths.add(depth+1);}else out.limited=true;}
+    if(zip(f)||games&&f.isFile()&&LooseGameImporter.supported(f.getName()))out.zips.add(f);else if(f.isDirectory()){if(depth<maxDepth){dirs.add(f);depths.add(depth+1);}else out.limited=true;}
    }
   }return out;
  }

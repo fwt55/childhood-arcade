@@ -42,12 +42,20 @@ public final class NativeNes {
     private final AtomicIntegerArray buttons=new AtomicIntegerArray(4);
     private final GameView view;
     private NativeLibrary core;
-    private Function run,serialize,unserialize,stateSize;
+    private Function run,serialize,unserialize,stateSize,cheatSet,cheatReset,arcadeCheatSet,arcadeDriver;
+    private JSONObject arcadeCheatProfile;
+    private volatile boolean coreVariablesChanged;
+    private final java.util.LinkedHashMap<String,String> coreOptionSpecs=new java.util.LinkedHashMap<String,String>();
+    private final java.util.ArrayList<Memory> retiredCoreValues=new java.util.ArrayList<Memory>();
+    private java.util.List<String> activeCheats=new java.util.ArrayList<String>();
     private Memory romMemory,gameInfo,pathMemory,directory;
     private Thread thread;
     private AudioTrack track;
     private volatile boolean smoothing;
     public void setSmoothing(boolean value){smoothing=value;}
+    private volatile double filterCpuMs=0,displayCpuMs=0;
+    private volatile String videoFilter="none",videoFilterApplied="none",videoFilterError=null;
+    public void setVideoFilter(String value){videoFilter="xbrz".equals(value)?"xbrz":"none";smoothing=false;videoFilterError=null;view.requestRender();}
     private volatile boolean running=false,stop=false,loaded=false;
     private volatile long frames=0,resumeFrames=0,resumeTime=0,audioFrames=0,drawFrames=0,lateFrames=0;
     private volatile double cpuMs=0,fps=60.0988;
@@ -76,9 +84,9 @@ public final class NativeNes {
         case 10:int format=p.getInt(0);if(format==1||format==2){pixelFormat=format;return 1;}return 0;
         case 9:case 31:case 30:p.setPointer(0,directory);return 1;
         case 15:String key=p.getPointer(0).getString(0);Memory value=coreOptions.get(key);p.setPointer(Native.POINTER_SIZE,value);return (byte)(value==null?0:1);
-        case 16:int step=Native.POINTER_SIZE*2;for(int i=0;i<200;i++){Pointer keyPointer=p.getPointer((long)i*step);if(keyPointer==null)break;String k=keyPointer.getString(0),spec=p.getPointer((long)i*step+Native.POINTER_SIZE).getString(0);String selected=CoreOptionDefaults.select(k,spec);Memory text=new Memory(selected.getBytes().length+1);text.setString(0,selected);coreOptions.put(k,text);}return 1;
+        case 16:int step=Native.POINTER_SIZE*2;for(int i=0;i<4096;i++){Pointer keyPointer=p.getPointer((long)i*step);if(keyPointer==null)break;String k=keyPointer.getString(0),spec=p.getPointer((long)i*step+Native.POINTER_SIZE).getString(0);coreOptionSpecs.put(k,spec);String selected=CoreOptionDefaults.select(k,spec);Memory text=new Memory(selected.getBytes().length+1);text.setString(0,selected);coreOptions.put(k,text);}return 1;
         case 11:case 35:case 37:return 1; // variables, input descriptors, controller/geometry info
-        case 17:p.setByte(0,(byte)0);return 1; // options unchanged
+        case 17:p.setByte(0,(byte)(coreVariablesChanged?1:0));coreVariablesChanged=false;return 1;
         default:return 0;
         }
     }};
@@ -127,13 +135,15 @@ public final class NativeNes {
     private Function fn(String name){return core.getFunction(name);}
     private void initLibrary(){
         if(core!=null&&library.equals(loadedLibrary))return;
-        if(core!=null){core.close();core=null;}coreOptions.clear();
+        if(core!=null){core.close();core=null;}coreOptions.clear();coreOptionSpecs.clear();retiredCoreValues.clear();coreVariablesChanged=false;arcadeCheatProfile=null;
         System.setProperty("jna.boot.library.path",activity.getApplicationInfo().nativeLibraryDir);
         System.setProperty("jna.nosys","true");System.setProperty("jna.nounpack","true");
         core=NativeLibrary.getInstance(activity.getApplicationInfo().nativeLibraryDir+"/"+library);
         loadedLibrary=library;
         fn("retro_set_environment").invokeVoid(new Object[]{environment});fn("retro_set_video_refresh").invokeVoid(new Object[]{video});fn("retro_set_audio_sample").invokeVoid(new Object[]{sample});fn("retro_set_audio_sample_batch").invokeVoid(new Object[]{batch});fn("retro_set_input_poll").invokeVoid(new Object[]{poll});fn("retro_set_input_state").invokeVoid(new Object[]{input});
         run=fn("retro_run");serialize=fn("retro_serialize");unserialize=fn("retro_unserialize");stateSize=fn("retro_serialize_size");
+        arcadeCheatSet=arcadeDriver=null;try{arcadeCheatSet=fn("retro_arcade_cheats_v1");arcadeDriver=fn("retro_arcade_cheats_driver_v1");}catch(Throwable ignored){}
+        cheatSet=cheatReset=null;try{cheatSet=fn("retro_cheat_set");cheatReset=fn("retro_cheat_reset");}catch(Throwable ignored){}
     }
     public String load(String encoded,String expected){
         try{
@@ -155,13 +165,15 @@ public final class NativeNes {
     private String loadExternal(String name,String expected,boolean gba,boolean md,boolean sfc){
         try{
             close();handheld=gba;megadrive=md;superNintendo=sfc;arcade=!gba&&!md&&!sfc;engineId=sfc?("sfc-kirby-superstar.sfc".equals(name)?SFC_FAST_ENGINE:SFC_ENGINE):md?MD_ENGINE:gba?GBA_ENGINE:ARCADE_ENGINE;library=sfc?("sfc-kirby-superstar.sfc".equals(name)?"libsnes9x2005.so":"libsnes9x2005plus.so"):md?"libpicodrive.so":gba?"libmgba.so":"libarcade.so";if(arcade&&("mslugdg.zip".equals(name)||"mslug2dg.zip".equals(name)||"mslug3v.zip".equals(name)||"sf2ce.zip".equals(name)||"ssf2.zip".equals(name))){library="libfbneo.so";engineId="fbneo-native-5a15ab447444";}if(arcade&&("mslug5w.zip".equals(name)||"mslug3lw.zip".equals(name))){library="libfbneo5w.so";engineId="fbneo-fc-native-a9db9b2ce5ee";}if(arcade&&"mslug5dg.zip".equals(name)){library="libfbneo5g.so";engineId="fbneo-5g-native-9244f6199f48";}if(arcade&&"mslug3g.zip".equals(name)){library="libfbneo3g.so";engineId="fbneo-3g-native-f8e7c15a91e1";}
+            if(arcade&&library.equals("libarcade.so")&&new File(activity.getApplicationInfo().nativeLibraryDir,"libarcadecheats.so").isFile()){library="libarcadecheats.so";engineId=ArcadeCheatBuild.ARM32;}
             engineId=abiCoreIdentity(engineId,library);
-            if(name==null||!name.matches(sfc?"[a-z0-9-]{1,60}\\.sfc":md?"[a-z0-9-]{1,60}\\.md":gba?"[a-z0-9-]{1,60}\\.gba":"[a-z0-9-]{1,60}\\.zip")||expected==null||!expected.matches("[a-f0-9]{64}"))throw new IOException((sfc?"SFC":md?"MD":gba?"GBA":"街机")+"目录无效");
+            if(name==null||!name.matches(sfc?"[a-z0-9-]{1,60}\\.sfc":md?"[a-z0-9-]{1,60}\\.md":gba?"[a-z0-9-]{1,60}\\.gba":"[a-z0-9_-]{1,60}\\.zip")||expected==null||!expected.matches("[a-f0-9]{64}"))throw new IOException((sfc?"SFC":md?"MD":gba?"GBA":"街机")+"目录无效");
             startStage("读取并校验资源");File folder=new File(activity.getFilesDir(),sfc?"sfc/roms":md?"md/roms":gba?"gba/roms":"arcade/roms");gameFile=new File(folder,name);
             File imported=((MainActivity)activity).resources.resolve(expected);if(imported!=null){gameFile=imported;folder=imported.getParentFile();}
             if(!gameFile.isFile())throw new IOException((sfc?"SFC":md?"MD":gba?"GBA":"街机")+"资源尚未安装，请先导入游戏资源包");
-            if(!fileDigest(gameFile).equals(expected))throw new IOException((sfc?"SFC":md?"MD":gba?"GBA":"街机")+"资源校验失败，请重新导入游戏资源包");
+            if(!fileDigest(gameFile).equals(expected))throw new IOException((sfc?"SFC":md?"MD":gba?"GBA":"街机")+"资源校验失败，请重新导入该游戏或资源包");
             directory.setString(0,folder.getAbsolutePath());
+            if(arcade&&library.startsWith("libfbneo"))ArcadeCheatProfiles.prepareNativeFile(activity,folder,name.substring(0,name.length()-4));
             synchronized(lock){
                 startStage("启动模拟核心");initLibrary();fn("retro_init").invokeVoid(new Object[]{});initialized=true;
                 pathMemory=new Memory(1024);pathMemory.setString(0,gameFile.getAbsolutePath());int size=Native.POINTER_SIZE;gameInfo=new Memory(size*4);gameInfo.clear();gameInfo.setPointer(0,pathMemory);
@@ -174,7 +186,7 @@ public final class NativeNes {
         }catch(Throwable e){error=e.toString();try{close();}catch(Throwable ignored){}return error(e);}
     }
     private void finishLoad(String expected)throws Exception{
-        loaded=true;hash=expected;lastBatteryDigest=null;batteryReady=false;reportedSaveBytes=0;frames=audioFrames=drawFrames=lateFrames=0;error=null;
+        loaded=true;hash=expected;activeCheats.clear();arcadeCheatProfile=null;if(arcade){if(arcadeCheatSet!=null&&arcadeDriver!=null)arcadeCheatProfile=ArcadeCheatProfiles.load(activity,arcadeDriver.invokeString(new Object[]{},false));else if(library.startsWith("libfbneo"))arcadeCheatProfile=ArcadeCheatProfiles.fromCoreOptions(coreOptionSpecs);}if(!arcade&&cheatReset!=null)cheatReset.invokeVoid(new Object[]{});lastBatteryDigest=null;batteryReady=false;reportedSaveBytes=0;frames=audioFrames=drawFrames=lateFrames=0;error=null;
         Memory av=new Memory(64);av.clear();fn("retro_get_system_av_info").invokeVoid(new Object[]{av});fps=av.getDouble(24);double rate=av.getDouble(32);
         if((Double.isNaN(fps)||Double.isInfinite(fps))||fps<40||fps>70)throw new IOException("游戏时钟异常");
         if((Double.isNaN(rate)||Double.isInfinite(rate))||rate<8000||rate>96000)throw new IOException("声音时钟异常");sampleRate=(int)Math.round(rate);
@@ -206,9 +218,50 @@ public final class NativeNes {
     public void close(){
         running=false;stop=true;hide();Thread old=thread;thread=null;
         if(old!=null&&old!=Thread.currentThread()){try{old.join(1500);}catch(InterruptedException e){Thread.currentThread().interrupt();}if(old.isAlive())throw new IllegalStateException("游戏尚未停止");}
-        synchronized(lock){releaseAll();if(loaded){saveBattery();fn("retro_unload_game").invokeVoid(new Object[]{});}if(initialized){fn("retro_deinit").invokeVoid(new Object[]{});initialized=false;}loaded=false;if(gameFile!=null){if(!arcade&&!handheld&&!megadrive&&!superNintendo)gameFile.delete();gameFile=null;}hash=null;if(track!=null){track.pause();track.flush();track.release();track=null;}romMemory=gameInfo=pathMemory=null;if((arcade||handheld||megadrive||superNintendo)&&core!=null){core.close();core=null;loadedLibrary=null;coreOptions.clear();}}
+        synchronized(lock){releaseAll();if(loaded){saveBattery();if(!arcade&&cheatReset!=null)cheatReset.invokeVoid(new Object[]{});activeCheats.clear();fn("retro_unload_game").invokeVoid(new Object[]{});}if(initialized){fn("retro_deinit").invokeVoid(new Object[]{});initialized=false;}loaded=false;if(gameFile!=null){if(!arcade&&!handheld&&!megadrive&&!superNintendo)gameFile.delete();gameFile=null;}hash=null;if(track!=null){track.pause();track.flush();track.release();track=null;}romMemory=gameInfo=pathMemory=null;if((arcade||handheld||megadrive||superNintendo)&&core!=null){core.close();core=null;loadedLibrary=null;coreOptions.clear();}}
     }
     public void releaseAll(){for(int player=0;player<4;player++)buttons.set(player,0);}
+    private String cheatSystem(){return handheld?"gba":megadrive?"md":superNintendo?"sfc":arcade?"arcade":"nes";}
+    public String cheatInfo(boolean fingerprint){synchronized(lock){try{
+        if(!loaded)throw new IOException("没有正在运行的游戏");
+        boolean supported=arcade?(arcadeCheatSet!=null||library.startsWith("libfbneo")):(cheatSet!=null&&cheatReset!=null);
+        JSONObject value=new JSONObject().put("hash",hash).put("system",cheatSystem()).put("supported",supported).put("reason",supported?"":"当前街机内核暂不支持金手指").put("engine",engineId);
+        org.json.JSONArray keys=new org.json.JSONArray();
+        if(fingerprint&&supported&&gameFile!=null){
+            android.content.SharedPreferences cache=activity.getSharedPreferences("cheat-fingerprints-v1",0);
+            String cached=cache.getString(hash,null);
+            if(cached!=null)try{keys=new org.json.JSONArray(cached);}catch(Exception ignored){}
+            if(keys.length()==0){
+                keys.put("sha1:"+cheatDigest(gameFile,0));
+                if(!handheld&&!megadrive&&!superNintendo){try(FileInputStream in=new FileInputStream(gameFile)){byte[] header=new byte[16];if(in.read(header)==16&&header[0]==78&&header[1]==69&&header[2]==83&&header[3]==26&&(header[6]&4)==0)keys.put("sha1:"+cheatDigest(gameFile,16));}}
+                if(superNintendo&&gameFile.length()%1024==512)keys.put("sha1:"+cheatDigest(gameFile,512));
+                if(cache.getAll().size()>1024)cache.edit().clear().apply();cache.edit().putString(hash,keys.toString()).apply();
+            }
+        }
+        if(arcade)value.put("recipe",arcadeCheatProfile==null?JSONObject.NULL:arcadeCheatProfile);return value.put("keys",keys).toString();
+    }catch(Throwable e){return error(e);}}}
+    private static String cheatDigest(File file,int offset)throws Exception{
+        MessageDigest sum=MessageDigest.getInstance("SHA-1");try(FileInputStream in=new FileInputStream(file)){while(offset>0){long n=in.skip(offset);if(n<=0)throw new IOException("游戏文件无法识别");offset-=n;}byte[] block=new byte[32768];int n;while((n=in.read(block))>0)sum.update(block,0,n);}
+        StringBuilder value=new StringBuilder();for(byte b:sum.digest())value.append(String.format(java.util.Locale.US,"%02x",b&255));return value.toString();
+    }
+    private void replaceCheats(java.util.List<String> codes){
+        cheatReset.invokeVoid(new Object[]{});for(int i=0;i<codes.size();i++)cheatSet.invokeVoid(new Object[]{i,(byte)1,codes.get(i)});
+    }
+    public String applyCheats(String json){synchronized(lock){try{
+        if(!loaded||running)throw new IOException("请先暂停游戏再设置金手指");
+        JSONObject request=new JSONObject(json);if(hash==null||!hash.equals(request.getString("hash"))||!cheatSystem().equals(request.getString("system")))throw new IOException("游戏已切换，请重新打开金手指");
+        if(arcade)return applyArcadeChoices(request.getJSONArray("codes"));
+        if(cheatSet==null||cheatReset==null)throw new IOException("当前内核暂不支持金手指");
+        java.util.List<String> codes=CheatCodes.validate(cheatSystem(),request.getJSONArray("codes"));
+        try{replaceCheats(codes);}catch(Throwable failure){try{replaceCheats(activeCheats);}catch(Throwable ignored){}throw failure;}
+        activeCheats=codes;releaseAll();return new JSONObject().put("ok",true).put("count",codes.size()).toString();
+    }catch(Throwable e){return error(e);}}}
+    private String applyArcadeChoices(org.json.JSONArray commands)throws Exception{
+        if(arcadeCheatProfile==null)throw new IOException("当前游戏版本没有匹配的街机金手指");
+        if(arcadeCheatSet!=null){String writes=ArcadeCheatProfiles.writes(arcadeCheatProfile,commands);int code=arcadeCheatSet.invokeInt(new Object[]{writes});if(code!=0)throw new IOException(code==-2?"当前街机CPU不支持所选项目":"街机金手指命令未被接受");}
+        else{java.util.Map<String,String> choices=ArcadeCheatProfiles.coreChoices(arcadeCheatProfile,commands);for(java.util.Map.Entry<String,String> entry:choices.entrySet()){String text=entry.getValue();Memory value=new Memory(text.getBytes("UTF-8").length+1);value.setString(0,text,"UTF-8");Memory old=coreOptions.put(entry.getKey(),value);if(old!=null)retiredCoreValues.add(old);}coreVariablesChanged=true;}
+        activeCheats=new java.util.ArrayList<String>();for(int i=0;i<commands.length();i++)activeCheats.add(commands.getString(i));releaseAll();return new JSONObject().put("ok",true).put("count",commands.length()).toString();
+    }
     private volatile String launchStage="尚未启动";
     public String startStage(){return launchStage;}
     public void startStage(String stage){launchStage=stage;try{activity.getSharedPreferences("game-start",0).edit().putString("last",new JSONObject().put("time",System.currentTimeMillis()).put("stage",stage).put("engine",engineId).toString()).apply();}catch(Exception ignored){}}
@@ -225,10 +278,10 @@ public final class NativeNes {
         synchronized(lock){try{if(!loaded)throw new IOException("没有正在运行的游戏");int n=((NativeLong)stateSize.invoke(NativeLong.class,new Object[]{})).intValue();if(n<1||n>8*1024*1024)throw new IOException("存档大小异常");Memory state=new Memory(n);try{if(serialize.invokeInt(new Object[]{state,new NativeLong(n)})==0)throw new IOException("保存进度失败");byte[] bytes=state.getByteArray(0,n);JSONObject obj=new JSONObject();obj.put("schema",1);obj.put("engine",engineId);obj.put("hash",hash);obj.put("frames",frames);JSONObject data=new JSONObject();data.put("format","libretro-base64");data.put("data",Base64.encodeToString(bytes,Base64.NO_WRAP));data.put("bytes",n);data.put("sha256",digest(bytes));obj.put("state",data);return obj.toString();}finally{state.close();}}catch(Throwable e){return error(e);}}
     }
     public String restore(String json){
-        synchronized(lock){try{if(!loaded)throw new IOException("没有正在运行的游戏");JSONObject save=new JSONObject(json),s=save.getJSONObject("state");if(save.getInt("schema")!=1||!NativeCoreIdentity.stateCompatible(save.getString("engine"),engineId,hash)||!hash.equals(save.getString("hash"))||!"libretro-base64".equals(s.getString("format")))throw new IOException("存档与当前游戏版本不匹配");int n=((NativeLong)stateSize.invoke(NativeLong.class,new Object[]{})).intValue();String encoded=s.getString("data");if(n<1||n>8*1024*1024||s.getInt("bytes")!=n||encoded.length()>((n+2L)/3)*4+16)throw new IOException("存档大小异常，当前进度已保留");long restoredFrames=save.getLong("frames");if(restoredFrames<0)throw new IOException("存档帧数无效，当前进度已保留");byte[] bytes=Base64.decode(encoded,Base64.DEFAULT);if(bytes.length!=n||bytes.length!=s.getInt("bytes")||!digest(bytes).equals(s.getString("sha256")))throw new IOException("存档校验失败，当前进度已保留");Memory previous=new Memory(n),data=null;try{if(serialize.invokeInt(new Object[]{previous,new NativeLong(n)})==0)throw new IOException("无法保护当前进度");data=new Memory(n);data.write(0,bytes,0,n);if(unserialize.invokeInt(new Object[]{data,new NativeLong(n)})==0){unserialize.invokeInt(new Object[]{previous,new NativeLong(n)});throw new IOException("存档无法读取，当前进度已保留");}frames=restoredFrames;releaseAll();if(track!=null){track.pause();track.flush();}return "{\"ok\":true}";}finally{previous.close();if(data!=null)data.close();}}catch(Throwable e){return error(e);}}
+        synchronized(lock){try{if(!loaded)throw new IOException("没有正在运行的游戏");JSONObject save=new JSONObject(json),s=save.getJSONObject("state");if(save.getInt("schema")!=1||!NativeCoreIdentity.stateCompatible(save.getString("engine"),engineId,hash)||!hash.equals(save.getString("hash"))||!"libretro-base64".equals(s.getString("format")))throw new IOException("存档与当前游戏版本不匹配");int n=((NativeLong)stateSize.invoke(NativeLong.class,new Object[]{})).intValue(),declared=s.getInt("bytes");boolean legacyPadding=arcade&&ArcadeCheatBuild.mayTrimLegacyPadding(save.getString("engine"),engineId,declared,n);String encoded=s.getString("data");if(n<1||n>8*1024*1024||declared<1||declared>8*1024*1024||(declared!=n&&!legacyPadding)||encoded.length()>((declared+2L)/3)*4+16)throw new IOException("存档大小异常，当前进度已保留");long restoredFrames=save.getLong("frames");if(restoredFrames<0)throw new IOException("存档帧数无效，当前进度已保留");byte[] bytes=Base64.decode(encoded,Base64.DEFAULT);if(bytes.length!=declared||!digest(bytes).equals(s.getString("sha256")))throw new IOException("存档校验失败，当前进度已保留");Memory previous=new Memory(n),data=null;try{if(serialize.invokeInt(new Object[]{previous,new NativeLong(n)})==0)throw new IOException("无法保护当前进度");data=new Memory(n);data.write(0,bytes,0,n);if(unserialize.invokeInt(new Object[]{data,new NativeLong(n)})==0){unserialize.invokeInt(new Object[]{previous,new NativeLong(n)});throw new IOException("存档无法读取，当前进度已保留");}frames=restoredFrames;releaseAll();if(track!=null){track.pause();track.flush();}return "{\"ok\":true}";}finally{previous.close();if(data!=null)data.close();}}catch(Throwable e){return error(e);}}
     }
-    public String image(){synchronized(imageLock){if(picture==null)return null;Bitmap bitmap=Bitmap.createBitmap(pictureWidth,pictureHeight,pictureBytes==4?Bitmap.Config.ARGB_8888:Bitmap.Config.RGB_565);bitmap.setHasAlpha(false);picture.position(0);bitmap.copyPixelsFromBuffer(picture);picture.position(0);ByteArrayOutputStream out=new ByteArrayOutputStream();bitmap.compress(Bitmap.CompressFormat.PNG,100,out);bitmap.recycle();return "data:image/png;base64,"+Base64.encodeToString(out.toByteArray(),Base64.NO_WRAP);}}
-    public String stats(){try{JSONObject out=new JSONObject();out.put("engine",engineId);out.put("reportedSaveBytes",reportedSaveBytes);out.put("running",running);out.put("loaded",loaded);out.put("frames",frames);out.put("fps",running&&resumeTime>0?(frames-resumeFrames)*1e9/(System.nanoTime()-resumeTime):0);out.put("targetFps",fps);out.put("frameAndAudioMs",cpuMs);out.put("audioFrames",audioFrames);out.put("drawFrames",drawFrames);out.put("presentedFrames",presentedFrames);out.put("presentationFps",running&&resumeTime>0?(presentedFrames-resumePresented)*1e9/(System.nanoTime()-resumeTime):0);out.put("inputLatencyMs",inputLatencyMs);out.put("inputSamples",inputSamples);out.put("pixelFormat",pixelFormat);out.put("audioPlayedFrames",track==null?0:(track.getPlaybackHeadPosition()&0xffffffffL));out.put("lateFrames",lateFrames);out.put("sampleRate",sampleRate);out.put("buttons1",buttons.get(0));out.put("buttons2",buttons.get(1));out.put("error",error);return out.toString();}catch(Exception e){return "{}";}}
+    public String image(){synchronized(imageLock){if(picture==null)return null;Bitmap bitmap=Bitmap.createBitmap(pictureWidth,pictureHeight,pictureBytes==4?Bitmap.Config.ARGB_8888:Bitmap.Config.RGB_565);bitmap.setHasAlpha(false);if(pictureBytes==4)bitmap.setPixels(PixelFrame.xrgb(picture,pictureWidth*pictureHeight),0,pictureWidth,0,0,pictureWidth,pictureHeight);else{picture.position(0);bitmap.copyPixelsFromBuffer(picture);picture.position(0);}ByteArrayOutputStream out=new ByteArrayOutputStream();bitmap.compress(Bitmap.CompressFormat.PNG,100,out);bitmap.recycle();return "data:image/png;base64,"+Base64.encodeToString(out.toByteArray(),Base64.NO_WRAP);}}
+    public String stats(){try{JSONObject out=new JSONObject();out.put("videoFilter",videoFilter);out.put("filterCpuMs",filterCpuMs);out.put("displayCpuMs",displayCpuMs);out.put("displaySourceWidth",pictureWidth);out.put("displaySourceHeight",pictureHeight);out.put("videoFilterApplied",videoFilterApplied);out.put("videoFilterError",videoFilterError);out.put("engine",engineId);out.put("reportedSaveBytes",reportedSaveBytes);out.put("running",running);out.put("loaded",loaded);out.put("frames",frames);out.put("fps",running&&resumeTime>0?(frames-resumeFrames)*1e9/(System.nanoTime()-resumeTime):0);out.put("targetFps",fps);out.put("frameAndAudioMs",cpuMs);out.put("audioFrames",audioFrames);out.put("drawFrames",drawFrames);out.put("presentedFrames",presentedFrames);out.put("presentationFps",running&&resumeTime>0?(presentedFrames-resumePresented)*1e9/(System.nanoTime()-resumeTime):0);out.put("inputLatencyMs",inputLatencyMs);out.put("inputSamples",inputSamples);out.put("pixelFormat",pixelFormat);out.put("audioPlayedFrames",track==null?0:(track.getPlaybackHeadPosition()&0xffffffffL));out.put("lateFrames",lateFrames);out.put("sampleRate",sampleRate);out.put("buttons1",buttons.get(0));out.put("buttons2",buttons.get(1));out.put("error",error);return out.toString();}catch(Exception e){return "{}";}}
     private File handheldBatteryFile(){return new File(new File(activity.getFilesDir(),"store"),"battery:"+hash+".json");}
     private void saveHandheldBattery(){try{int n=((NativeLong)fn("retro_get_memory_size").invoke(NativeLong.class,new Object[]{0})).intValue();reportedSaveBytes=n;if(handheld)n=GbaSaveMemory.capacity(n);if(n<1||n>1048576||hash==null)return;Pointer data=(Pointer)fn("retro_get_memory_data").invoke(Pointer.class,new Object[]{0});if(data==null)return;byte[] bytes=data.getByteArray(0,n);String sum=digest(bytes);if(sum.equals(lastBatteryDigest))return;JSONObject value=new JSONObject().put("schema",1).put("format",superNintendo?"sfc-sram-base64":megadrive?"md-sram-base64":handheld?"gba-sram-base64":"nes-sram-base64").put("hash",hash).put("engine",engineId).put("bytes",n).put("sha256",sum).put("data",Base64.encodeToString(bytes,Base64.NO_WRAP));File target=handheldBatteryFile();target.getParentFile().mkdirs();android.util.AtomicFile file=new android.util.AtomicFile(target);FileOutputStream out=null;try{out=file.startWrite();out.write(value.toString().getBytes("UTF-8"));file.finishWrite(out);lastBatteryDigest=sum;}catch(Exception e){file.failWrite(out);throw e;}}catch(Throwable e){error="游戏内存档未能写入，原文件已保留："+e.toString();}}
     private void loadHandheldBattery()throws Exception{File file=handheldBatteryFile();if(!file.exists())return;if(file.length()>1500000)throw new IOException("游戏内存档过大，原文件已保留");ByteArrayOutputStream out=new ByteArrayOutputStream();try(InputStream in=new android.util.AtomicFile(file).openRead()){byte[] chunk=new byte[8192];int n;while((n=in.read(chunk))>0)out.write(chunk,0,n);}JSONObject value=new JSONObject(new String(out.toByteArray(),"UTF-8"));if(value.getInt("schema")!=1||!value.getString("format").equals(superNintendo?"sfc-sram-base64":megadrive?"md-sram-base64":handheld?"gba-sram-base64":"nes-sram-base64")||!value.getString("hash").equals(hash)||!NativeCoreIdentity.batteryCompatible(value.getString("engine"),engineId))throw new IOException("游戏内存档来自不同版本或内核，原文件已保留");byte[] bytes=Base64.decode(value.getString("data"),Base64.DEFAULT);int n=((NativeLong)fn("retro_get_memory_size").invoke(NativeLong.class,new Object[]{0})).intValue();reportedSaveBytes=n;if(value.getInt("bytes")!=bytes.length||!digest(bytes).equals(value.getString("sha256")))throw new IOException("游戏内存档校验失败，原文件已保留");if(handheld){bytes=GbaSaveMemory.expand(bytes,n);n=bytes.length;}else if(bytes.length!=n||n<1||n>1048576)throw new IOException("游戏内存档大小不匹配，原文件已保留");Pointer memory=(Pointer)fn("retro_get_memory_data").invoke(Pointer.class,new Object[]{0});if(memory==null)throw new IOException("游戏存档内存未就绪");memory.write(0,bytes,0,n);lastBatteryDigest=value.getString("sha256");}
@@ -237,28 +290,29 @@ public final class NativeNes {
     private static String fileDigest(File file)throws Exception{MessageDigest md=MessageDigest.getInstance("SHA-256");try(InputStream in=new FileInputStream(file)){byte[] b=new byte[262144];int n;while((n=in.read(b))>0)md.update(b,0,n);}StringBuilder text=new StringBuilder();for(byte value:md.digest())text.append(String.format("%02x",value&255));return text.toString();}
     private static String digest(byte[] bytes)throws Exception{byte[] d=MessageDigest.getInstance("SHA-256").digest(bytes);StringBuilder s=new StringBuilder();for(byte b:d)s.append(String.format("%02x",b&255));return s.toString();}
     private static String error(Throwable e){try{return new JSONObject().put("error",e.getMessage()==null?e.toString():e.getMessage()).toString();}catch(Exception ignored){return "{\"error\":\"游戏运行失败\"}";}}
+    /** Classify at the core resolution; only the inexpensive resolve draw runs at TV resolution. */
     private final class GameView extends GLSurfaceView implements GLSurfaceView.Renderer {
         private final FloatBuffer vertices=ByteBuffer.allocateDirect(32).order(ByteOrder.nativeOrder()).asFloatBuffer();
         private final FloatBuffer texture=ByteBuffer.allocateDirect(32).order(ByteOrder.nativeOrder()).asFloatBuffer();
-        private int program,tex,position,uv,isXrgb,textureWidth=0,textureHeight=0,textureBytes=0;
-        GameView(Activity context){
-            super(context);setEGLContextClientVersion(2);setPreserveEGLContextOnPause(true);
-            vertices.put(new float[]{-1,-1,1,-1,-1,1,1,1}).position(0);texture.put(new float[]{0,1,1,1,0,0,1,0}).position(0);
-            setRenderer(this);setRenderMode(GLSurfaceView.RENDERMODE_WHEN_DIRTY);
-        }
-        private int shader(int type,String source){int shader=GLES20.glCreateShader(type);GLES20.glShaderSource(shader,source);GLES20.glCompileShader(shader);int[] ok={0};GLES20.glGetShaderiv(shader,GLES20.GL_COMPILE_STATUS,ok,0);if(ok[0]==0)throw new IllegalStateException(GLES20.glGetShaderInfoLog(shader));return shader;}
-        public void onSurfaceCreated(GL10 gl,EGLConfig config){
-            program=GLES20.glCreateProgram();int vs=shader(GLES20.GL_VERTEX_SHADER,"attribute vec2 a;attribute vec2 t;varying vec2 v;void main(){gl_Position=vec4(a,0.,1.);v=t;}");int fs=shader(GLES20.GL_FRAGMENT_SHADER,"precision mediump float;uniform sampler2D image;uniform int xrgb;varying vec2 v;void main(){vec4 c=texture2D(image,v);gl_FragColor=xrgb==1?vec4(c.b,c.g,c.r,1.):vec4(c.rgb,1.);}");
-            GLES20.glAttachShader(program,vs);GLES20.glAttachShader(program,fs);GLES20.glLinkProgram(program);GLES20.glDeleteShader(vs);GLES20.glDeleteShader(fs);GLES20.glUseProgram(program);position=GLES20.glGetAttribLocation(program,"a");uv=GLES20.glGetAttribLocation(program,"t");isXrgb=GLES20.glGetUniformLocation(program,"xrgb");int[] ids={0};GLES20.glGenTextures(1,ids,0);tex=ids[0];GLES20.glBindTexture(GLES20.GL_TEXTURE_2D,tex);GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D,GLES20.GL_TEXTURE_MIN_FILTER,GLES20.GL_NEAREST);GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D,GLES20.GL_TEXTURE_MAG_FILTER,GLES20.GL_NEAREST);GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D,GLES20.GL_TEXTURE_WRAP_S,GLES20.GL_CLAMP_TO_EDGE);GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D,GLES20.GL_TEXTURE_WRAP_T,GLES20.GL_CLAMP_TO_EDGE);GLES20.glPixelStorei(GLES20.GL_UNPACK_ALIGNMENT,1);textureWidth=textureHeight=textureBytes=0;
-        }
+        private int program,tex,scaledTex,position,uv,isXrgb,textureWidth,textureHeight,textureBytes,scaledWidth,scaledHeight;
+        private NativeVideoScaler scaler;
+        GameView(Activity context){super(context);setEGLContextClientVersion(2);setPreserveEGLContextOnPause(true);vertices.put(new float[]{-1,-1,1,-1,-1,1,1,1}).position(0);texture.put(new float[]{0,1,1,1,0,0,1,0}).position(0);setRenderer(this);setRenderMode(GLSurfaceView.RENDERMODE_WHEN_DIRTY);}
+        private int shader(int type,String source){int s=GLES20.glCreateShader(type);GLES20.glShaderSource(s,source);GLES20.glCompileShader(s);int[] ok={0};GLES20.glGetShaderiv(s,GLES20.GL_COMPILE_STATUS,ok,0);if(ok[0]==0){String e=GLES20.glGetShaderInfoLog(s);GLES20.glDeleteShader(s);throw new IllegalStateException(e);}return s;}
+        private void parameters(boolean linear){int f=linear?GLES20.GL_LINEAR:GLES20.GL_NEAREST;GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D,GLES20.GL_TEXTURE_MIN_FILTER,f);GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D,GLES20.GL_TEXTURE_MAG_FILTER,f);GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D,GLES20.GL_TEXTURE_WRAP_S,GLES20.GL_CLAMP_TO_EDGE);GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D,GLES20.GL_TEXTURE_WRAP_T,GLES20.GL_CLAMP_TO_EDGE);}
+        public void onSurfaceCreated(GL10 gl,EGLConfig config){videoFilterApplied="none";videoFilterError=null;program=GLES20.glCreateProgram();int vs=shader(GLES20.GL_VERTEX_SHADER,"attribute vec2 a;attribute vec2 t;varying vec2 v;void main(){gl_Position=vec4(a,0.,1.);v=t;}"),fs=shader(GLES20.GL_FRAGMENT_SHADER,"precision mediump float;uniform sampler2D image;uniform int xrgb;varying vec2 v;void main(){vec4 c=texture2D(image,v);gl_FragColor=xrgb==1?vec4(c.b,c.g,c.r,1.):vec4(c.rgb,1.);}");GLES20.glAttachShader(program,vs);GLES20.glAttachShader(program,fs);GLES20.glLinkProgram(program);GLES20.glDeleteShader(vs);GLES20.glDeleteShader(fs);position=GLES20.glGetAttribLocation(program,"a");uv=GLES20.glGetAttribLocation(program,"t");isXrgb=GLES20.glGetUniformLocation(program,"xrgb");int[] ids=new int[2];GLES20.glGenTextures(2,ids,0);tex=ids[0];scaledTex=ids[1];for(int id:ids){GLES20.glBindTexture(GLES20.GL_TEXTURE_2D,id);parameters(id==scaledTex);}GLES20.glPixelStorei(GLES20.GL_UNPACK_ALIGNMENT,1);textureWidth=textureHeight=textureBytes=scaledWidth=scaledHeight=0;}
         public void onSurfaceChanged(GL10 gl,int width,int height){GLES20.glViewport(0,0,width,height);}
         public void onDrawFrame(GL10 gl){
-            GLES20.glClearColor(0,0,0,1);GLES20.glClear(GLES20.GL_COLOR_BUFFER_BIT);GLES20.glUseProgram(program);GLES20.glBindTexture(GLES20.GL_TEXTURE_2D,tex);GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D,GLES20.GL_TEXTURE_MIN_FILTER,smoothing?GLES20.GL_LINEAR:GLES20.GL_NEAREST);GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D,GLES20.GL_TEXTURE_MAG_FILTER,smoothing?GLES20.GL_LINEAR:GLES20.GL_NEAREST);
-            synchronized(imageLock){if(picture==null)return;picture.position(0);int format=pictureBytes==2?GLES20.GL_RGB:GLES20.GL_RGBA,type=pictureBytes==2?GLES20.GL_UNSIGNED_SHORT_5_6_5:GLES20.GL_UNSIGNED_BYTE;
-                if(textureWidth!=pictureWidth||textureHeight!=pictureHeight||textureBytes!=pictureBytes){GLES20.glTexImage2D(GLES20.GL_TEXTURE_2D,0,format,pictureWidth,pictureHeight,0,format,type,picture);textureWidth=pictureWidth;textureHeight=pictureHeight;textureBytes=pictureBytes;}
-                else GLES20.glTexSubImage2D(GLES20.GL_TEXTURE_2D,0,0,0,pictureWidth,pictureHeight,format,type,picture);picture.position(0);
+            long displayStarted=System.nanoTime();
+            GLES20.glClearColor(0,0,0,1);GLES20.glClear(GLES20.GL_COLOR_BUFFER_BIT);GLES20.glUseProgram(program);GLES20.glActiveTexture(GLES20.GL_TEXTURE0);GLES20.glBindTexture(GLES20.GL_TEXTURE_2D,tex);parameters(smoothing);
+            boolean filtered="xbrz".equals(videoFilter);if(filtered&&scaler==null)try{scaler=new NativeVideoScaler(activity);}catch(Throwable e){filtered=false;filterFailure(e);}
+            int w,h,bytes;
+            synchronized(imageLock){if(picture==null)return;w=pictureWidth;h=pictureHeight;bytes=pictureBytes;picture.position(0);int format=bytes==2?GLES20.GL_RGB:GLES20.GL_RGBA,type=bytes==2?GLES20.GL_UNSIGNED_SHORT_5_6_5:GLES20.GL_UNSIGNED_BYTE;
+                if(textureWidth!=w||textureHeight!=h||textureBytes!=bytes){GLES20.glTexImage2D(GLES20.GL_TEXTURE_2D,0,format,w,h,0,format,type,picture);textureWidth=w;textureHeight=h;textureBytes=bytes;}else GLES20.glTexSubImage2D(GLES20.GL_TEXTURE_2D,0,0,0,w,h,format,type,picture);picture.position(0);
+                if(filtered)try{scaler.copy(picture,w,h,bytes);}catch(Throwable e){filtered=false;filterFailure(e);}
             }
-            GLES20.glUniform1i(isXrgb,pictureBytes==4?1:0);vertices.position(0);texture.position(0);GLES20.glVertexAttribPointer(position,2,GLES20.GL_FLOAT,false,0,vertices);GLES20.glEnableVertexAttribArray(position);GLES20.glVertexAttribPointer(uv,2,GLES20.GL_FLOAT,false,0,texture);GLES20.glEnableVertexAttribArray(uv);GLES20.glDrawArrays(GLES20.GL_TRIANGLE_STRIP,0,4);presentedFrames++;
+            if(filtered)try{long filterStarted=System.nanoTime();ByteBuffer scaled=scaler.scale(w,h,bytes);filterCpuMs=filterCpuMs*0.9+(System.nanoTime()-filterStarted)/1e6*0.1;GLES20.glBindTexture(GLES20.GL_TEXTURE_2D,scaledTex);int sw=w*2,sh=h*2;if(scaledWidth!=sw||scaledHeight!=sh){GLES20.glTexImage2D(GLES20.GL_TEXTURE_2D,0,GLES20.GL_RGBA,sw,sh,0,GLES20.GL_RGBA,GLES20.GL_UNSIGNED_BYTE,scaled);scaledWidth=sw;scaledHeight=sh;}else GLES20.glTexSubImage2D(GLES20.GL_TEXTURE_2D,0,0,0,sw,sh,GLES20.GL_RGBA,GLES20.GL_UNSIGNED_BYTE,scaled);parameters(true);if(GLES20.glGetError()!=GLES20.GL_NO_ERROR)throw new IllegalStateException("Display upload failed");}catch(Throwable e){filtered=false;filterFailure(e);GLES20.glBindTexture(GLES20.GL_TEXTURE_2D,tex);}
+            GLES20.glUniform1i(GLES20.glGetUniformLocation(program,"image"),0);GLES20.glUniform1i(isXrgb,filtered||bytes==4?1:0);vertices.position(0);texture.position(0);GLES20.glVertexAttribPointer(position,2,GLES20.GL_FLOAT,false,0,vertices);GLES20.glEnableVertexAttribArray(position);GLES20.glVertexAttribPointer(uv,2,GLES20.GL_FLOAT,false,0,texture);GLES20.glEnableVertexAttribArray(uv);GLES20.glDrawArrays(GLES20.GL_TRIANGLE_STRIP,0,4);GLES20.glDisableVertexAttribArray(position);GLES20.glDisableVertexAttribArray(uv);videoFilterApplied=filtered?"xbrz":"none";if(!filtered)filterCpuMs=0;displayCpuMs=displayCpuMs*0.9+(System.nanoTime()-displayStarted)/1e6*0.1;presentedFrames++;
         }
+        private void filterFailure(Throwable e){videoFilterError="圆滑画面无法在当前设备启用，已恢复原始画面";videoFilter="none";android.util.Log.w("ArcadeVideoFilter","Native display filter failed",e);}
     }
 }

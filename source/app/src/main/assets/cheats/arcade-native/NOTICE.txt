@@ -1,0 +1,4 @@
+Street arcade cheat data: finalburnneo/FBNeo-cheats and its contributors.
+https://github.com/finalburnneo/FBNeo-cheats
+Changes: bounded write/choice data, disabled defaults, common Chinese labels.
+Original data archive retained in development evidence. Redistribution terms require review before publishing.

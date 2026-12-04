@@ -1,0 +1,346 @@
+{
+  "mslug3g": {
+    "file": "fbneo-3g-exp/core.wasm",
+    "sha256": "0640b56094d9cbc13764a9db700dfa5918257d8a33b0f798ba7d2b8ad907d0b5",
+    "engineId": "fbneo-ejs-0640b56094d9",
+    "baseSha256": "31345c479c90c97252035c4ed212b5ca58695ad4829e03bfa7f292339a71ab4e",
+    "changedBytes": 4,
+    "byteDiffs": [
+      {
+        "offset": 27609557,
+        "from": 102,
+        "to": 249
+      },
+      {
+        "offset": 27609558,
+        "from": 209,
+        "to": 255
+      },
+      {
+        "offset": 27609559,
+        "from": 144,
+        "to": 88
+      },
+      {
+        "offset": 27609560,
+        "from": 175,
+        "to": 132
+      }
+    ],
+    "source": "新版本发布/03-后续更新讨论/游戏版本资源调研/隔离调试/gba-test/vendor/fbneo-3g-exp/core.wasm",
+    "scope": "reuse existing isolated CRC descriptor variant; no gameplay code or ROM change; snapshots retain exact core identity"
+  },
+  "mslug5dg": {
+    "file": "fbneo-5g-exp/core.wasm",
+    "sha256": "f7d018d2c37832b66b369e1a59e0a91154ec49b12307cefcf4c79006edfc020a",
+    "engineId": "fbneo-ejs-f7d018d2c378",
+    "baseSha256": "31345c479c90c97252035c4ed212b5ca58695ad4829e03bfa7f292339a71ab4e",
+    "changedBytes": 44,
+    "byteDiffs": [
+      {
+        "offset": 27619556,
+        "from": 101,
+        "to": 98
+      },
+      {
+        "offset": 27619557,
+        "from": 147,
+        "to": 13
+      },
+      {
+        "offset": 27619558,
+        "from": 35,
+        "to": 156
+      },
+      {
+        "offset": 27619559,
+        "from": 232,
+        "to": 150
+      },
+      {
+        "offset": 27619584,
+        "from": 76,
+        "to": 103
+      },
+      {
+        "offset": 27619585,
+        "from": 29,
+        "to": 232
+      },
+      {
+        "offset": 27619586,
+        "from": 178,
+        "to": 154
+      },
+      {
+        "offset": 27619587,
+        "from": 137,
+        "to": 198
+      },
+      {
+        "offset": 27619612,
+        "from": 160,
+        "to": 175
+      },
+      {
+        "offset": 27619613,
+        "from": 19,
+        "to": 174
+      },
+      {
+        "offset": 27619614,
+        "from": 218,
+        "to": 190
+      },
+      {
+        "offset": 27619615,
+        "from": 60,
+        "to": 215
+      },
+      {
+        "offset": 27619640,
+        "from": 13,
+        "to": 27
+      },
+      {
+        "offset": 27619641,
+        "from": 22,
+        "to": 19
+      },
+      {
+        "offset": 27619642,
+        "from": 0,
+        "to": 177
+      },
+      {
+        "offset": 27619643,
+        "from": 156,
+        "to": 225
+      },
+      {
+        "offset": 27619668,
+        "from": 86,
+        "to": 173
+      },
+      {
+        "offset": 27619669,
+        "from": 66,
+        "to": 165
+      },
+      {
+        "offset": 27619670,
+        "from": 117,
+        "to": 161
+      },
+      {
+        "offset": 27619671,
+        "from": 56,
+        "to": 47
+      },
+      {
+        "offset": 27619696,
+        "from": 156,
+        "to": 137
+      },
+      {
+        "offset": 27619697,
+        "from": 62,
+        "to": 149
+      },
+      {
+        "offset": 27619698,
+        "from": 211,
+        "to": 232
+      },
+      {
+        "offset": 27619699,
+        "from": 89,
+        "to": 109
+      },
+      {
+        "offset": 27619724,
+        "from": 87,
+        "to": 10
+      },
+      {
+        "offset": 27619725,
+        "from": 195,
+        "to": 12
+      },
+      {
+        "offset": 27619726,
+        "from": 248,
+        "to": 189
+      },
+      {
+        "offset": 27619727,
+        "from": 201,
+        "to": 151
+      },
+      {
+        "offset": 27619752,
+        "from": 185,
+        "to": 32
+      },
+      {
+        "offset": 27619753,
+        "from": 62,
+        "to": 188
+      },
+      {
+        "offset": 27619754,
+        "from": 252,
+        "to": 213
+      },
+      {
+        "offset": 27619755,
+        "from": 250,
+        "to": 192
+      },
+      {
+        "offset": 27619780,
+        "from": 48,
+        "to": 154
+      },
+      {
+        "offset": 27619781,
+        "from": 74,
+        "to": 28
+      },
+      {
+        "offset": 27619782,
+        "from": 109,
+        "to": 160
+      },
+      {
+        "offset": 27619783,
+        "from": 52,
+        "to": 111
+      },
+      {
+        "offset": 27619808,
+        "from": 71,
+        "to": 117
+      },
+      {
+        "offset": 27619809,
+        "from": 202,
+        "to": 50
+      },
+      {
+        "offset": 27619810,
+        "from": 246,
+        "to": 180
+      },
+      {
+        "offset": 27619811,
+        "from": 127,
+        "to": 10
+      },
+      {
+        "offset": 27619836,
+        "from": 59,
+        "to": 25
+      },
+      {
+        "offset": 27619837,
+        "from": 206,
+        "to": 20
+      },
+      {
+        "offset": 27619838,
+        "from": 108,
+        "to": 139
+      },
+      {
+        "offset": 27619839,
+        "from": 105,
+        "to": 53
+      }
+    ],
+    "source": "新版本发布/03-后续更新讨论/游戏版本资源调研/隔离调试/gba-test/vendor/fbneo-5g-exp/core.wasm",
+    "scope": "reuse existing isolated CRC descriptor variant; no gameplay code or ROM change; snapshots retain exact core identity"
+  },
+  "mslug3lw": {
+    "file": "fbneo-mslug3lw-fc/core.wasm",
+    "sha256": "3a878160e48089f3d45bd0eb5ed20f47de284a8757df91cb5746ecfad73408cf",
+    "engineId": "fbneo-ejs-3a878160e480",
+    "baseSha256": "31345c479c90c97252035c4ed212b5ca58695ad4829e03bfa7f292339a71ab4e",
+    "changedBytes": 8,
+    "byteDiffs": [
+      {
+        "offset": 27606370,
+        "from": 55,
+        "to": 39
+      },
+      {
+        "offset": 27606371,
+        "from": 120,
+        "to": 185
+      },
+      {
+        "offset": 27606372,
+        "from": 82,
+        "to": 4
+      },
+      {
+        "offset": 27606373,
+        "from": 148,
+        "to": 248
+      },
+      {
+        "offset": 27606400,
+        "from": 227,
+        "to": 73
+      },
+      {
+        "offset": 27606401,
+        "from": 31,
+        "to": 27
+      },
+      {
+        "offset": 27606402,
+        "from": 238,
+        "to": 241
+      },
+      {
+        "offset": 27606403,
+        "from": 8,
+        "to": 10
+      }
+    ],
+    "source": "新版本发布/03-后续更新讨论/游戏版本资源调研/隔离调试/gba-test/vendor/fbneo-mslug3lw-fc/core.wasm",
+    "scope": "reuse existing isolated CRC descriptor variant; no gameplay code or ROM change; snapshots retain exact core identity"
+  },
+  "mslug5w": {
+    "file": "fbneo-mslug5w-fc/core.wasm",
+    "sha256": "f3f317f292d23ae20842b770dd4d0c1ab4ae50a18d99227a4c271ff97b71a1b9",
+    "engineId": "fbneo-ejs-f3f317f292d2",
+    "baseSha256": "31345c479c90c97252035c4ed212b5ca58695ad4829e03bfa7f292339a71ab4e",
+    "changedBytes": 4,
+    "byteDiffs": [
+      {
+        "offset": 27616881,
+        "from": 203,
+        "to": 218
+      },
+      {
+        "offset": 27616882,
+        "from": 11,
+        "to": 38
+      },
+      {
+        "offset": 27616883,
+        "from": 243,
+        "to": 193
+      },
+      {
+        "offset": 27616884,
+        "from": 77,
+        "to": 176
+      }
+    ],
+    "source": "新版本发布/03-后续更新讨论/游戏版本资源调研/隔离调试/gba-test/vendor/fbneo-mslug5w-fc/core.wasm",
+    "scope": "reuse existing isolated CRC descriptor variant; no gameplay code or ROM change; snapshots retain exact core identity"
+  }
+}

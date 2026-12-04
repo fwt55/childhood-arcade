@@ -1,0 +1,12 @@
+{
+  "armeabi-v7a": {
+    "file": "libarcade_xbrz.so",
+    "bytes": 2462916,
+    "sha256": "31852d5cccd15c40304cef9a423aa18c7d8275f120a1a21f980457635436b9a2"
+  },
+  "arm64-v8a": {
+    "file": "libarcade_xbrz.so",
+    "bytes": 3106008,
+    "sha256": "5fe79e587db9e459f769338274fd40598c63286a683e6a98d83c86f61b438c4c"
+  }
+}

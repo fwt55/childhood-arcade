@@ -1,0 +1,1 @@
+{"schema":1,"system":"arcade","adapter":"fba-cpu-v1","id":"pce_digichmp","name":"pce_digichmp","entries":[{"title":"Infinite Stamina","original":"Infinite Stamina","options":[{"index":0,"label":"关闭","writes":[]},{"index":1,"label":"开启","writes":[[0,2032142,56]]}],"id":"c33cf15e1cd80752"}]}

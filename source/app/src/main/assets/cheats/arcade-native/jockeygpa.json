@@ -1,0 +1,1 @@
+{"schema":1,"system":"arcade","adapter":"fba-cpu-v1","id":"jockeygpa","name":"jockeygpa","entries":[{"title":"Select Cartridge/NeoGeo Type","original":"Select Cartridge/NeoGeo Type","options":[{"index":0,"label":"关闭","writes":[]},{"index":1,"label":"Arcade (MVS)","writes":[[0,1113474,128]]},{"index":2,"label":"Home (NEOGEO)","writes":[[0,1113474,0]]}],"id":"fd1663547b94ab3a"}]}

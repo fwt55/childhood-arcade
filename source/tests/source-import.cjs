@@ -1,0 +1,15 @@
+const {chromium}=require('playwright'),assert=require('node:assert/strict'),path=require('node:path'),fs=require('node:fs');
+(async()=>{const browser=await chromium.launch({executablePath:process.env.ARCADE_CHROME||'/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',headless:true});
+try{const page=await browser.newPage();const errors=[];page.on('pageerror',e=>errors.push(e.message));
+await page.route('**/catalog.js',route=>route.fulfill({contentType:'text/javascript',body:'window.GAME_CATALOG = [];'}));
+await page.goto(process.env.ARCADE_URL||'http://127.0.0.1:18765');await page.locator('[data-action="welcome-done"]').click();
+await page.getByRole('heading',{name:'这里还没有游戏'}).waitFor();
+await page.locator('#import-files').setInputFiles(process.env.ARCADE_TEST_ROM||path.resolve(__dirname,'../app/src/main/assets/roms/mario.nes'));
+await page.waitForFunction(()=>document.querySelectorAll('.grid [data-action="detail"]').length===1);
+await page.locator('[data-action="detail"]').click();await page.locator('[data-action="start"]').click();
+await page.waitForFunction(()=>window.Arcade&&Arcade.getState().frames>120);
+await page.keyboard.press('Escape');await page.locator('[data-action="save-menu"]').click();await page.locator('[data-action="slot"][data-arg="0"]').click();
+await page.waitForFunction(()=>Arcade.getState().page==='playing'&&Arcade.getState().paused&&!Arcade.getState().busy);
+await page.reload();await page.locator('[data-action="detail"]').click();await page.locator('[data-action="continue"]').waitFor();
+assert.deepEqual(errors,[]);const result={passed:true,checks:['empty source catalog loads','NES import creates a playable game','imported ROM and save persist after reload'],errors};fs.mkdirSync(path.resolve(__dirname,'../build/qa'),{recursive:true});fs.writeFileSync(path.resolve(__dirname,'../build/qa/source-import-results.json'),JSON.stringify(result,null,2));console.log(JSON.stringify(result,null,2));
+}finally{await browser.close();}})().catch(e=>{console.error(e);process.exitCode=1;});

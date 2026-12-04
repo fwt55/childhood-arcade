@@ -1,0 +1,13 @@
+{
+  "source": "https://cdn.emulatorjs.org/4.2.3/data/cores/fceumm-wasm.data",
+  "release": "EmulatorJS 4.2.3",
+  "archiveSha256": "8c449fd5c36646fb0769423ed6ffa9efbdfc21fbfdc9bac7952b559d34d5b493",
+  "files": {
+    "runtime.js": "53e059d5e069a7f2c7bf63272e157934cf14c0da5b2b94e8272810ca50c167ed",
+    "core.wasm": "2506285b7d10c8edfee17961e83e44dbaed9b2389199844c2c097d16b3b0a6f1",
+    "core.json": "5d568c0241a1ffb1e8b0496fd864d8be390b88f4ca5ce031be6e67a2ebfcf17e",
+    "license.txt": "a6996dcf0c334281f734560926e079b2dbbd5b78e81c0ca00a413ec01e1cd2fb",
+    "build.json": "27d8d02b31afc26c5beeb9dd6a8603b1b2d05c447fef13288e12ef2066090996"
+  },
+  "scope": "desktop fallback only; Android retains pinned native FCEUmm; existing old QA vendor exactly matches downloaded bytes"
+}

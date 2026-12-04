@@ -1,0 +1,1 @@
+{"schema":1,"system":"arcade","adapter":"fba-cpu-v1","id":"pce_hitice","name":"pce_hitice","entries":[{"title":"CPU Score always = 0","original":"CPU Score always = 0","options":[{"index":0,"label":"关闭","writes":[]},{"index":1,"label":"开启","writes":[[0,2034671,0]]}],"id":"6edac4c378cb62a5"}]}
