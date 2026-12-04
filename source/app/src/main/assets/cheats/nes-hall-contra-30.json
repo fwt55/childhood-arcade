@@ -1,0 +1,1 @@
+{"schema":1,"system":"nes","id":"nes-hall-contra-30","name":"魂斗罗（大厅30命版）","sources":["cht/Nintendo - Nintendo Entertainment System/Contra (USA).cht"],"entries":[{"id":"contra-p1-lives","title":"1P 无限生命","original":"Infinite Lives P1","codes":["0032:09"]},{"id":"contra-p2-lives","title":"2P 无限生命","original":"Infinite Lives P2","codes":["0033:09"]}]}

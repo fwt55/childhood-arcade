@@ -1,96 +1,27 @@
-// Run with npm run test:browser from source/.
-const assert = require('node:assert/strict');
-const { spawn } = require('node:child_process');
-const { existsSync } = require('node:fs');
-const path = require('node:path');
-const { once } = require('node:events');
-const { chromium } = require('playwright');
-
-async function main() {
-  const assets = path.join(__dirname, '../app/src/main/assets');
-  const server = spawn('python3', ['-u', '-m', 'http.server', '0', '--bind', '127.0.0.1', '--directory', assets],
-    { stdio: ['ignore','pipe','ignore'] });
-  let browser;
-  try {
-    const [message] = await once(server.stdout, 'data');
-    const port = /port (\d+)/.exec(message.toString())[1];
-    browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH ||
-      (existsSync('/usr/bin/chromium') ? '/usr/bin/chromium' : undefined) });
-    const page = await browser.newPage({ viewport: {width:1280,height:720} });
-    const errors = [];
-    page.on('pageerror', error => errors.push(error.message));
-    const home = page.locator('#tv-home');
-    const press = key => page.keyboard.press(key);
-    await page.goto('http://127.0.0.1:' + port + '/#keys=q-HDL');
-    await home.getByRole('heading', {name:'搜索「HDL」'}).waitFor();
-    assert.equal(await home.locator('.tv-caption').first().textContent(), '魂斗罗');
-    await press('ArrowRight');
-    await press('y');
-    await home.getByText('已加入收藏').waitFor();
-    await page.keyboard.down('Enter');
-    await home.getByRole('dialog', {name:'魂斗罗'}).waitFor();
-    await page.keyboard.up('Enter');
-    await home.getByRole('button', {name:'选择版本'}).click();
-    assert.ok(await home.locator('.tv-option').count() > 1);
-    await press('Escape');
-    await press('Escape');
-    await press('Escape'); // Results → keyboard.
-    await press('Escape'); // Keyboard → previous category.
-    await home.getByRole('heading', {name:'全部游戏'}).waitFor();
-    await press('ArrowRight');
-    for (let i=0; i<6; i++) await press('ArrowRight');
-    await home.locator('.tv-letter.on').waitFor();
-    await press('ArrowDown');
-    await home.locator('.tv-flash').waitFor();
-    await press('Enter');
-    await home.locator('.tv-card.on').waitFor();
-    await press('v');
-    await home.locator('.tv-stage.dense').waitFor();
-    await home.locator('.tv-nav').filter({hasText:'我的收藏'}).click();
-    assert.deepEqual(await home.locator('.tv-caption').allTextContents(), ['魂斗罗']);
-
-    await home.getByRole('button', {name:'设置',exact:true}).click();
-    await home.getByRole('button', {name:'手柄与系统设置'}).click();
-    await page.locator('.v2-home').getByRole('button', {name:'手柄设置',exact:true}).click();
-    await page.getByRole('button', {name:'进入通用设置'}).click();
-    await page.getByRole('button', {name:'保存通用设置'}).waitFor();
-    for (let i=0; i<3; i++) await press('Escape');
-
-    await home.getByRole('button', {name:'设置',exact:true}).click();
-    await home.getByRole('button', {name:'切换到经典首页'}).click();
-    await page.getByRole('button', {name:'电视首页'}).click();
-    await home.locator('.tv-card').first().waitFor();
-    await page.setViewportSize({width:900,height:1000});
-    await page.waitForFunction(() => {
-      const box = document.querySelector('.tv-stage').getBoundingClientRect();
-      return Math.abs(box.width - innerWidth) < 1 && Math.abs(box.width / box.height - 16/9) < 0.001;
-    });
-    // Import a minimal NES cartridge and exercise the normal home → detail → game path.
-    const rom = Buffer.alloc(16 + 16384 + 8192);
-    Buffer.from([0x4e, 0x45, 0x53, 0x1a, 1, 1]).copy(rom);
-    Buffer.from([0x78, 0x4c, 0x01, 0x80]).copy(rom, 16);
-    for (const offset of [0x3ffa, 0x3ffc, 0x3ffe]) rom.writeUInt16LE(0x8000, 16 + offset);
-    await page.locator('#import-files').setInputFiles({name:'Detail Test.nes',mimeType:'application/octet-stream',buffer:rom});
-    await page.waitForFunction(() => document.querySelector('.tv-pop').textContent.includes('已新增 1 个游戏'));
-    await home.getByRole('button', {name:'搜索',exact:true}).click();
-    await page.keyboard.type('DETAILTEST');
-    await home.getByRole('button', {name:'Detail Test',exact:true}).click();
-    const preview = page.getByRole('button', {name:'开始游戏：Detail Test'});
-    await preview.waitFor();
-    await page.waitForFunction(() => document.activeElement && document.activeElement.dataset.focus === 'preview:');
-    assert.equal(await page.locator('header [data-action="search"], header [data-action="settings"]').count(), 0);
-    await press('Enter');
-    await page.waitForFunction(() => Arcade.getState().page === 'playing');
-    await press('Escape');
-    await page.getByRole('button', {name:'当前游戏按键设置'}).click();
-    await page.getByRole('button', {name:'保存当前游戏设置'}).waitFor();
-    await page.getByRole('button', {name:'返回暂停菜单',exact:true}).click();
-    await page.getByRole('dialog', {name:'游戏已暂停'}).waitFor();
-    assert.deepEqual(errors, []);
-    console.log('TV home browser checks passed');
-  } finally {
-    server.kill();
-    if (browser) await browser.close();
-  }
-}
-main().catch(error => { console.error(error); process.exitCode = 1; });
+const {chromium}=require('playwright');const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path');
+const manifest=JSON.parse(fs.readFileSync(path.join(__dirname,'../ROM_SOURCES.json'))),gameCount=new Set(manifest.games.map(g=>g.group||g.id)).size,romCount=manifest.games.length;
+const root=path.resolve(__dirname,'..'),shots=path.join(root,'build/qa');fs.mkdirSync(shots,{recursive:true});
+(async()=>{
+ const browser=await chromium.launch({executablePath:process.env.ARCADE_CHROME||'/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',headless:true});
+ const context=await browser.newContext({viewport:{width:1920,height:1080},acceptDownloads:true});const page=await context.newPage();const errors=[],checks=[];
+ page.on('pageerror',e=>errors.push(e.message));
+ async function screen(file){await page.screenshot({path:path.join(shots,file)});}
+ async function state(){return page.evaluate(()=>Arcade.getState());}
+ async function waitPage(name){await page.waitForFunction(n=>window.Arcade&&Arcade.getState().page===n,name);}
+ async function click(action,arg){let sel='[data-action="'+action+'"]';if(arg!==undefined)sel+='[data-arg="'+arg+'"]';await page.locator(sel).first().click();}
+ try{
+ await page.goto(process.env.ARCADE_URL||'http://127.0.0.1:18765');await waitPage('welcome');await screen('01-first-use.png');await click('welcome-done');await waitPage('home');assert.equal(await page.locator('.grid [data-action="detail"]').count(),gameCount);await page.waitForFunction(()=>document.fonts.check('700 20px Arcade'));await screen('02-home.png');checks.push('home: '+gameCount+' grouped game entries / '+romCount+' ROM versions, local font, first-use navigation');
+ const geometry=await page.locator('.grid .cartridge').nth(7).boundingBox();const footer=await page.locator('footer').boundingBox();assert(geometry.y+geometry.height<=footer.y+2,'two rows fit above footer');
+ await click('search');await page.locator('#query').fill('hdl');assert.equal(await page.locator('[data-action="detail"][data-arg="contra"]').count(),1);assert.equal(await page.locator('[data-action="detail"][data-arg="superc"]').count(),1);await screen('03-search.png');await page.locator('#query').fill('XYZ');assert.equal(await page.locator('[data-action="detail"]').count(),0);assert(await page.getByText('没有找到匹配的游戏').isVisible());await click('clear-all');assert.equal(await page.locator('[data-action="detail"]').count(),gameCount);await page.keyboard.press('Escape');await waitPage('home');checks.push('search: initials, empty results and clearing all filters');
+ await click('detail','mario');await waitPage('detail');await screen('04-detail.png');await click('favorite');await click('start');await waitPage('playing');await page.waitForFunction(()=>Arcade.getState().frames>180);await page.keyboard.press('Enter',{delay:100});await page.waitForFunction(()=>Arcade.getState().frames>480);await screen('05-playing.png');
+ assert.equal((await state()).audio,'running');const sound=await page.evaluate(()=>Math.max.apply(null,Array.prototype.slice.call(Arcade.engine.samples).map(Math.abs)));assert(sound>0.001,'actual emulation produces nonzero audio');checks.push('gameplay: ROM frames advancing and nonzero WebAudio samples (not human listening)');
+ await page.keyboard.press('Escape');await page.waitForFunction(()=>Arcade.getState().paused);const frame=(await state()).frames;await page.waitForTimeout(150);assert.equal((await state()).frames,frame);await screen('06-pause.png');await click('save-menu');await waitPage('slots');await page.waitForFunction(()=>document.querySelectorAll('[data-action="slot"]').length===4);await screen('07-save-slots.png');await click('slot','0');await page.waitForFunction(()=>Arcade.getState().page==='playing'&&Arcade.getState().paused&&!Arcade.getState().busy);const saved=await page.evaluate(async()=>{const e=Arcade.engine;return Arcade.store.get('slot:'+e.hash+':0');});assert(saved&&saved.state&&saved.image);checks.push('pause and save: frames frozen, persistent snapshot written');
+ await click('resume');await page.waitForTimeout(1400);const advanced=(await state()).frames;assert(advanced>saved.frames+30);await page.keyboard.press('Escape');await click('load-menu');await waitPage('slots');await page.waitForFunction(()=>document.querySelector('[data-action="slot"][data-arg="0"]'));await screen('08-load-slots.png');assert(await page.locator('[data-action="slot"][data-arg="2"]').isDisabled());await click('slot','0');await page.getByRole('button',{name:'读取并继续',exact:true}).click();await waitPage('playing');assert((await state()).frames<advanced);await page.keyboard.press('Escape');checks.push('load: valid slot rewinds state; empty slots cannot be loaded');
+ await click('save-menu');await waitPage('slots');await page.waitForFunction(()=>document.querySelectorAll('[data-action="slot"]').length===4);await page.evaluate(()=>{window.originalWrite=Arcade.store.set;Arcade.store.set=()=>Promise.reject(new Error('模拟存储空间不足'));});await click('slot','1');await page.getByRole('heading',{name:'保存没有完成'}).waitFor();const preserved=await page.evaluate(async()=>{Arcade.store.set=window.originalWrite;return Arcade.store.get('slot:'+Arcade.engine.hash+':0');});assert.equal(preserved.time,saved.time);await page.getByRole('button',{name:'返回',exact:true}).click();checks.push('failed save: error shown, previously saved slot unchanged');
+ await click('exit');await page.getByRole('button',{name:'直接返回',exact:true}).click();await waitPage('home');await click('settings');await waitPage('settings');await screen('09-settings.png');const downloadPromise=page.waitForEvent('download');await click('export');const download=await downloadPromise;const backup=JSON.parse(fs.readFileSync(await download.path(),'utf8'));assert(backup.entries.some(x=>x.key.startsWith('slot:')));assert(!backup.entries.some(x=>x.key.startsWith('rom:')));checks.push('backup export includes progress and preferences, excludes ROM files');
+ await page.reload();await waitPage('home');await click('tab','我的收藏');assert.equal(await page.locator('[data-action="detail"][data-arg="mario"]').count(),1);await click('detail','mario');await page.locator('[data-action="continue"]').waitFor();await screen('10-persisted-continue.png');checks.push('reload: favorites and resume entry persist');
+ await click('continue');await waitPage('playing');await page.evaluate(()=>{Arcade.nativeKey(96,true,11,true,false);});assert.equal(await page.evaluate(()=>Arcade.engine.nes.controllers[1].state[0]),0x41);await page.evaluate(()=>{Arcade.nativeKey(96,false,11,true,false);Arcade.nativeKey(97,true,12,true,false);});assert.equal(await page.evaluate(()=>Arcade.engine.nes.controllers[2].state[1]),0x41);await page.evaluate(()=>{Arcade.nativeKey(97,false,12,true,false);Arcade.nativeDisconnected(11);});await page.getByRole('heading',{name:'一号手柄已断开'}).waitFor();const blocked=(await state()).frames;await page.waitForTimeout(150);assert.equal((await state()).frames,blocked);await page.evaluate(()=>Arcade.nativeKey(108,true,13,true,false));await page.keyboard.press('Escape');await click('resume');await page.waitForFunction(()=>Arcade.engine.running);await page.keyboard.press('Escape');await click('exit');await page.getByRole('button',{name:'直接返回',exact:true}).click();await waitPage('home');checks.push('simulated two-player input is separated; disconnect pauses; reconnect requires confirmation');
+ await page.route('**/roms/contra.nes',route=>route.abort());await click('tab','全部游戏');await click('detail','contra');await click('start');await page.getByRole('heading',{name:'暂时无法打开游戏'}).waitFor();await page.getByRole('button',{name:'返回游戏详情',exact:true}).click();await waitPage('detail');checks.push('ROM read failure offers retry and return without clearing saves');
+ assert.deepEqual(errors,[]);const result={passed:true,environment:'Desktop Chrome headless, 1920x1080',checks,errors,televisionTested:false,humanAudioListening:false};fs.writeFileSync(path.join(shots,'browser-results.json'),JSON.stringify(result,null,2));console.log(JSON.stringify(result,null,2));
+ }catch(e){await page.screenshot({path:path.join(shots,'failure.png')}).catch(()=>{});console.error(e);console.error(await state().catch(()=>null));process.exitCode=1;}finally{await browser.close();}
+})();

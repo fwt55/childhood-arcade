@@ -1,0 +1,5 @@
+{
+  "source": "https://cdn.emulatorjs.org/4.2.3/data/cores/snes9x-wasm.data",
+  "sha256": "2bc7b519bc185af151cc7ebc42c0a926a125be174c6467c24bb0495820adf0bf",
+  "scope": "isolated computer test; not Android core"
+}

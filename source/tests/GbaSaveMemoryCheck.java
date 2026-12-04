@@ -1,0 +1,6 @@
+import org.childhood.arcade.GbaSaveMemory;import java.util.Arrays;
+public class GbaSaveMemoryCheck {
+ static void check(boolean x,String s){if(!x)throw new AssertionError(s);}
+ static void bad(Runnable r){try{r.run();throw new AssertionError("accepted invalid memory");}catch(IllegalArgumentException expected){}}
+ public static void main(String[] a){check(GbaSaveMemory.capacity(65536)==131072,"64 KiB detection must preserve full mapped buffer");check(GbaSaveMemory.capacity(131072)==131072,"128 KiB");check(GbaSaveMemory.capacity(0)==131072,"deferred detection still has 128 KiB backing buffer");byte[] shortSave=new byte[65536];Arrays.fill(shortSave,(byte)0x12);byte[] padded=GbaSaveMemory.expand(shortSave,32768);check(padded[0]==0x12&&padded[65535]==0x12,"existing prefix");check(padded[65536]==(byte)0xff&&padded[131071]==(byte)0xff,"erased padding");byte[] full=new byte[131072];full[131071]=42;check(GbaSaveMemory.expand(full,65536)[131071]==42,"never discard upper-bank data");bad(()->GbaSaveMemory.capacity(-1));bad(()->GbaSaveMemory.expand(new byte[131073],65536));bad(()->GbaSaveMemory.expand(new byte[0],65536));System.out.println("PASS 9 GBA SRAM capacity/padding/preservation cases");}
+}

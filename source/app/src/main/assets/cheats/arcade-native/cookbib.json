@@ -1,0 +1,1 @@
+{"schema":1,"system":"arcade","adapter":"fba-cpu-v1","id":"cookbib","name":"cookbib","entries":[{"title":"Help Line [Single Mode Only]","original":"Help Line [Single Mode Only]","options":[{"index":0,"label":"关闭","writes":[]},{"index":1,"label":"开启","writes":[[0,1187016,1]]},{"index":2,"label":"关闭","writes":[[0,1187016,0]]}],"id":"419ce87a410debc0"}]}

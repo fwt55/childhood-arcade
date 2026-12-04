@@ -11,6 +11,7 @@ final class NativeCoreIdentity {
  };
  static String arm64(String name){
   switch(name){
+   case "libarcadecheats.so":return ArcadeCheatBuild.ARM64;
    case "libfceumm.so":return "fceumm-native-05dc86015ca0";
    case "libmgba.so":return "mgba-native-b5a6ed40ede7";
    case "libpicodrive.so":return "picodrive-native-92d28b94fd93";
@@ -26,6 +27,7 @@ final class NativeCoreIdentity {
  }
  static boolean stateCompatible(String previous,String current,String hash){
   if(previous.equals(current))return true;
+  if(ArcadeCheatBuild.compatible(previous,current))return true;
   boolean pair=(previous.equals("fceumm-native-81ebd3e72d96")&&current.equals("fceumm-native-05dc86015ca0"))||(current.equals("fceumm-native-81ebd3e72d96")&&previous.equals("fceumm-native-05dc86015ca0"));
   if(!pair)return false;
   switch(hash){

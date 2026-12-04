@@ -1,0 +1,1 @@
+{"schema":1,"system":"arcade","adapter":"fba-cpu-v1","id":"md_sokoban","name":"md_sokoban","entries":[{"title":"Selectable All Rooms (Buggy)","original":"Selectable All Rooms (Buggy)","options":[{"index":0,"label":"关闭","writes":[]},{"index":1,"label":"开启","writes":[[0,16774723,250]]}],"id":"76f555a5f7178cda"}]}

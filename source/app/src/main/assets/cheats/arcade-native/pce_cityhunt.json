@@ -1,0 +1,1 @@
+{"schema":1,"system":"arcade","adapter":"fba-cpu-v1","id":"pce_cityhunt","name":"pce_cityhunt","entries":[{"title":"无限体力","original":"Infinite Energy","options":[{"index":0,"label":"关闭","writes":[]},{"index":1,"label":"开启","writes":[[0,2034588,16]]}],"id":"ead2e0d6e957530e"}]}

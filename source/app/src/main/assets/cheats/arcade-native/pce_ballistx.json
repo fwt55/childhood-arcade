@@ -1,0 +1,1 @@
+{"schema":1,"system":"arcade","adapter":"fba-cpu-v1","id":"pce_ballistx","name":"pce_ballistx","entries":[{"title":"CPU Score always = 0","original":"CPU Score always = 0","options":[{"index":0,"label":"关闭","writes":[]},{"index":1,"label":"开启","writes":[[0,2033373,0]]}],"id":"d34fd43a46f93b67"}]}

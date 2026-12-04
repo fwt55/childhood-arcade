@@ -1,0 +1,1 @@
+{"schema":1,"system":"arcade","adapter":"fba-cpu-v1","id":"pce_ldrun","name":"pce_ldrun","entries":[{"title":"无限生命","original":"Infinite Lives","options":[{"index":0,"label":"关闭","writes":[]},{"index":1,"label":"开启","writes":[[0,2033597,189]]}],"id":"5f73e501b4718767"}]}

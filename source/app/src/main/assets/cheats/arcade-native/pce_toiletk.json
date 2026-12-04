@@ -1,0 +1,1 @@
+{"schema":1,"system":"arcade","adapter":"fba-cpu-v1","id":"pce_toiletk","name":"pce_toiletk","entries":[{"title":"无限生命","original":"Infinite Lives","options":[{"index":0,"label":"关闭","writes":[]},{"index":1,"label":"开启","writes":[[0,2031759,5]]}],"id":"0c440bdfebf2967b"}]}

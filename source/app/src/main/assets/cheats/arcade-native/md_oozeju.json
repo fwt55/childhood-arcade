@@ -1,0 +1,1 @@
+{"schema":1,"system":"arcade","adapter":"fba-cpu-v1","id":"md_oozeju","name":"md_oozeju","entries":[{"title":"无限生命","original":"Infinite Lives","options":[{"index":0,"label":"关闭","writes":[]},{"index":1,"label":"开启","writes":[[0,16763535,9]]}],"id":"9f00152f596a466d"}]}

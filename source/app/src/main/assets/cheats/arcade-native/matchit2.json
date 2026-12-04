@@ -1,0 +1,1 @@
+{"schema":1,"system":"arcade","adapter":"fba-cpu-v1","id":"matchit2","name":"matchit2","entries":[{"title":"无限时间 VS 2P","original":"Infinite Time VS PL2","options":[{"index":0,"label":"关闭","writes":[]},{"index":1,"label":"开启","writes":[[0,658451,92]]}],"id":"d7718d73688b99bd"}]}

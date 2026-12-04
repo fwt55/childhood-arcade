@@ -1,0 +1,1 @@
+{"schema":1,"system":"arcade","adapter":"fba-cpu-v1","id":"tg_devlcrsh","name":"tg_devlcrsh","entries":[{"title":"Infinite Balls","original":"Infinite Balls","options":[{"index":0,"label":"关闭","writes":[]},{"index":1,"label":"开启","writes":[[0,2035026,3]]}],"id":"731d37a543056338"}]}

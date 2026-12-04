@@ -1,0 +1,13 @@
+{
+  "upstream": "https://sourceforge.net/projects/xbrz/files/xBRZ/xBRZ_1.9.zip/download",
+  "version": "1.9",
+  "archiveSha256": "b2dff73b3abd24a18a7cde78d5ff5ed8f0922296dce6ed734dce2264cd0a0fc9",
+  "changes": [
+    "RGB uses unbuffered distance to avoid 64MB LUT",
+    "explicit steep threshold 2.2 matching selected xBRZ style",
+    "bounded read-only XRGB8888/RGB565 wrapper",
+    "up to three persistent workers process non-overlapping source-row slices; join before display upload"
+  ],
+  "scope": "Display only; ROM memory, emulation, saves and cheats untouched",
+  "license": "GPLv3; upstream License.txt and copyright retained"
+}

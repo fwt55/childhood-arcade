@@ -1,0 +1,1 @@
+{"schema":1,"system":"arcade","adapter":"fba-cpu-v1","id":"volfiedjo","name":"volfiedjo","entries":[{"title":"无敌","original":"Invincibility","options":[{"index":0,"label":"关闭","writes":[]},{"index":1,"label":"开启","writes":[[0,1061632,0],[0,1061633,0],[0,1050635,0],[0,1050636,0],[0,1050746,0],[0,1050747,0]]}],"id":"f1534134af87a9d5"}]}

@@ -1,0 +1,1 @@
+{"schema":1,"system":"arcade","adapter":"fba-cpu-v1","id":"maniacsq","name":"maniacsq","entries":[{"title":"无限时间 [SOLO GAME]","original":"Infinite Time [SOLO GAME]","options":[{"index":0,"label":"关闭","writes":[]},{"index":1,"label":"开启","writes":[[0,16678903,60]]}],"id":"fdf2f9552b02970c"}]}

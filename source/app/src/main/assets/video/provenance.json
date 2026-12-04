@@ -1,0 +1,19 @@
+{
+  "algorithm": "xBRZ freescale",
+  "upstream": "https://github.com/libretro/glsl-shaders/blob/a35069864b4bf30f8c8e740d57206543fb7e745e/xbrz/shaders/xbrz-freescale.glsl",
+  "upstreamSha256": "4af7e0af2d65f6f93e622ec86fb6e46e66f23ba6e4c400421ff4d62c2c3835e5",
+  "adaptation": [
+    "FRAGMENT macro for GLES2 shader",
+    "host vertex mapping",
+    "XRGB channel conversion before all source samples"
+  ],
+  "licenses": "Upstream copyright, MIT text and GPLv3 notice/exception retained in xbrz.glsl",
+  "androidImplementation": {
+    "algorithm": "Zenju xBRZ 1.9 CPU 2x with native RGB565/XRGB8888 read-only input copy",
+    "reason": "Old TV GPU shader performance did not meet frame rate acceptance",
+    "nativeLibrary": "libarcade_xbrz.so",
+    "source": "native/xbrz",
+    "upstream": "https://sourceforge.net/projects/xbrz/files/xBRZ/xBRZ_1.9.zip/download",
+    "display": "GPU performs only the final linear copy; emulator memory and saves are not modified"
+  }
+}

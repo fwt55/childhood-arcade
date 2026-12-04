@@ -1,7 +1,7 @@
 (function(root,factory){if(typeof module==='object'&&module.exports)module.exports=factory(require('./vendor/jsnes.min.js'));else root.ArcadeEngine=factory(root.jsnes);}(this,function(jsnes){
   'use strict';
   function Engine(canvas){
-    this.canvas=canvas;this.ctx=canvas.getContext('2d',{alpha:false});this.image=this.ctx.createImageData(256,240);this.running=false;this.frames=0;this.volume=0.7;this.last=0;this.credit=0;this.rom=null;this.hash=null;this.audio=null;this.audioError=null;this.onError=null;
+    this.canvas=canvas;this.filter=null;this.videoFilter='none';this.ctx=canvas.getContext('2d',{alpha:false});this.image=this.ctx.createImageData(256,240);this.running=false;this.frames=0;this.volume=0.7;this.last=0;this.credit=0;this.rom=null;this.hash=null;this.audio=null;this.audioError=null;this.onError=null;
     this.samples=new Float32Array(32768);this.read=0;this.write=0;this.buffered=0;this.mask=32767;
     var self=this;this.tick=function(now){
       if(!self.running)return;
@@ -21,7 +21,7 @@
   };
   Engine.prototype.load=function(binary,hash){
     this.pause();this.rom=binary;this.hash=hash;this.frames=0;var self=this;
-    this.nes=new jsnes.NES({sampleRate:this.audio?this.audio.sampleRate:44100,onFrame:function(frame){var d=self.image.data;for(var i=0;i<61440;i++){var c=frame[i],p=i*4;d[p]=c&255;d[p+1]=(c>>8)&255;d[p+2]=(c>>16)&255;d[p+3]=255;}self.ctx.putImageData(self.image,0,0);},onAudioSample:function(l,r){if(self.buffered>30000)return;self.samples[self.write]=l;self.write=(self.write+1)&self.mask;self.samples[self.write]=r;self.write=(self.write+1)&self.mask;self.buffered+=2;}});
+    this.nes=new jsnes.NES({sampleRate:this.audio?this.audio.sampleRate:44100,onFrame:function(frame){var d=self.image.data;for(var i=0;i<61440;i++){var c=frame[i],p=i*4;d[p]=c&255;d[p+1]=(c>>8)&255;d[p+2]=(c>>16)&255;d[p+3]=255;}self.ctx.putImageData(self.image,0,0);if(self.filter)self.filter.draw();},onAudioSample:function(l,r){if(self.buffered>30000)return;self.samples[self.write]=l;self.write=(self.write+1)&self.mask;self.samples[self.write]=r;self.write=(self.write+1)&self.mask;self.buffered+=2;}});
     this.nes.loadROM(binary);this.nes.frame();this.frames=1;this.releaseAll();
   };
   Engine.prototype.resume=function(){if(!this.nes||this.running)return;this.ensureAudio();this.running=true;this.credit=0;this.last=performance.now();this.raf=requestAnimationFrame(this.tick);};
@@ -34,6 +34,9 @@
     catch(e){previous.state.romData=this.rom;this.nes.loadROM(this.rom);this.nes.fromJSON(previous.state);this.releaseAll();throw new Error('存档无法读取，当前进度已保留');}
   };
   Engine.prototype.setVolume=function(v){this.volume=Math.max(0,Math.min(1,v));if(this.gain)this.gain.gain.value=this.volume;};
+  Engine.prototype.setVideoFilter=function(mode){this.videoFilter=mode;if(mode==='xbrz'&&!this.filter&&typeof window!=='undefined'&&window.ArcadeVideoFilter){var self=this;this.filter=new ArcadeVideoFilter(this.canvas,function(message){self.videoFilter='none';if(window.Arcade&&Arcade.filterFailed)Arcade.filterFailed(message);});}if(this.filter)this.filter.set(mode);};
+  Engine.prototype.resizeFilter=function(){if(this.filter)this.filter.resize();};
+  Engine.prototype.filterStatus=function(){return this.filter?this.filter.status():{requested:'none',applied:'none'};};
   Engine.prototype.thumbnail=function(){return this.canvas.toDataURL('image/png');};
   return Engine;
 }));

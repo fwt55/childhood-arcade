@@ -1,0 +1,1 @@
+{"project":"libretro/libretro-database","url":"https://github.com/libretro/libretro-database","revision":"ede7f0e392cc58af98e9755363bafa3e0bc6bc01","license":"CC-BY-SA-4.0","changes":"Core-handled format subset, exact-checksum index, selected Chinese labels, duplicate code removal; patched Contra RAM pair separately hash-bound. No ROMs included."}
