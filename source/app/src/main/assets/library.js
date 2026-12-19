@@ -1,7 +1,16 @@
-(function(root,factory){if(typeof module==='object'&&module.exports)module.exports=factory();else root.ArcadeLib=factory();}(this,function(){
+(function(root,factory){if(typeof module==='object'&&module.exports)module.exports=factory(require('./pinyin-search.js'));else root.ArcadeLib=factory(root.ArcadePinyin);}(this,function(pinyin){
  'use strict';
  function normalize(s){return String(s||'').toUpperCase().replace(/[\s\-_,，。·]/g,'');}
- function matches(g,q){var text=normalize(g.title+' '+(g.aliases||'')+' '+(g.version||''));return !q||text.indexOf(normalize(q))>=0;}
+ // Hall-only corrections for four identified ROM hashes. Never rewrite imported
+ // manifests, stored metadata, titles or payloads. Old packs may keep their aliases.
+ var aliasCorrections={
+  '09c4a5316091a8f2db5c57b73ef95cfee8c423f523a48c1272f4485c4e592b1b':['mslug2t','2'],
+  '6777d8030af414b38443a7bea83253c13de10d7f328ee6758c4a4b4868e7a29a':['mslugdg','1'],
+  '56ff14ae7e054830fb385400f663c9ba0ffab7053f47e6201ec96bed9782342e':['mslug2dg','2'],
+  'cd1b22723bff1a4ce9a4ee1e802579752985ff5a7307ea9982b8fb48396c6e52':['mslug5dg','5']
+ };
+ function searchAliases(g){var aliases=String(g.aliases||''),fix=aliasCorrections[g.hash];if(!fix)return aliases;return aliases.split(/([,，;；|])/).map(function(part){return /^\s*mslug3\s+街机\s+合金弹头\s*3\s*$/i.test(part)?fix[0]+' 街机 合金弹头'+fix[1]:part;}).join('');}
+ function matches(g,q){var aliases=searchAliases(g),query=normalize(q),source=g.title+' '+aliases+' '+(g.version||''),text=normalize(source);if(!query||text.indexOf(query)>=0)return true;if(!pinyin)return false;var compact=pinyin.compact(query);if(compact&&pinyin.compact(source).indexOf(compact)>=0)return true;return [g.title].concat(aliases.split(/[,，;；|]/)).some(function(name){return pinyin.matches(name,query);});}
  function sha256(bytes){
   var k=[],h=[],n=2;while(k.length<64){var prime=true;for(var d=2;d*d<=n;d++)if(n%d===0){prime=false;break;}if(prime){if(h.length<8)h.push((Math.sqrt(n)%1*4294967296)|0);k.push((Math.pow(n,1/3)%1*4294967296)|0);}n++;}
   var len=bytes.length,padded=((len+9+63)>>6)<<6,data=new Uint8Array(padded);data.set(bytes);data[len]=128;var bits=len*8;
@@ -31,5 +40,5 @@
  function isMd(g){return !!g&&g.system==='md';}
  function isSfc(g){return !!g&&g.system==='sfc';}
  function isExternal(g){return isArcade(g)||isHandheld(g)||isMd(g)||isSfc(g);}
- return {isSfc:isSfc,isMd:isMd,validateBattery:validateBattery,isArcade:isArcade,isHandheld:isHandheld,isExternal:isExternal,normalize:normalize,matches:matches,sha256:sha256,validateBackup:validateBackup,resolveHomeOrder:resolveHomeOrder,sortHomeGames:sortHomeGames,moveHomeGame:moveHomeGame,validHomeOrder:validHomeOrder};
+ return {isSfc:isSfc,isMd:isMd,validateBattery:validateBattery,isArcade:isArcade,isHandheld:isHandheld,isExternal:isExternal,normalize:normalize,matches:matches,searchAliases:searchAliases,sha256:sha256,validateBackup:validateBackup,resolveHomeOrder:resolveHomeOrder,sortHomeGames:sortHomeGames,moveHomeGame:moveHomeGame,validHomeOrder:validHomeOrder};
 }));

@@ -1,0 +1,58 @@
+package org.childhood.arcade;
+public final class ArcadeCorePolicyCheck {
+ public static void main(String[] args){
+  int count=0;
+  if(!ArcadeCorePolicy.enhanced("wofj.zip","bff747c3fb05fedb3695ca0a4b391f3d8531b7785d1f0fd15b966e013e575e9e"))throw new AssertionError("verified ROM lost");count++;
+  if(ArcadeCorePolicy.enhanced("renamed.zip","bff747c3fb05fedb3695ca0a4b391f3d8531b7785d1f0fd15b966e013e575e9e"))throw new AssertionError("renamed archive trusted");
+  if(!ArcadeCorePolicy.enhanced("dino.zip","7bfba87c57ccbc3013909af16705f47023f76d39c05a5224a6a23f89c7aba32e"))throw new AssertionError("verified ROM lost");count++;
+  if(ArcadeCorePolicy.enhanced("renamed.zip","7bfba87c57ccbc3013909af16705f47023f76d39c05a5224a6a23f89c7aba32e"))throw new AssertionError("renamed archive trusted");
+  if(!ArcadeCorePolicy.enhanced("captcommr1.zip","9499a6ca7a1105cef15553b20cbd4c904a753720104c0b3294253e3b0a780f54"))throw new AssertionError("verified ROM lost");count++;
+  if(ArcadeCorePolicy.enhanced("renamed.zip","9499a6ca7a1105cef15553b20cbd4c904a753720104c0b3294253e3b0a780f54"))throw new AssertionError("renamed archive trusted");
+  if(!ArcadeCorePolicy.enhanced("knights.zip","07c4e63561d540193d852b1de61e84e117b331ee8ef300ba48f65b7e85a8870f"))throw new AssertionError("verified ROM lost");count++;
+  if(ArcadeCorePolicy.enhanced("renamed.zip","07c4e63561d540193d852b1de61e84e117b331ee8ef300ba48f65b7e85a8870f"))throw new AssertionError("renamed archive trusted");
+  if(!ArcadeCorePolicy.enhanced("ffight.zip","df2ec4f41eff9eea5a4d1905478f98bb3a57e3d524eaa56ce1b4230d61e29fbc"))throw new AssertionError("verified ROM lost");count++;
+  if(ArcadeCorePolicy.enhanced("renamed.zip","df2ec4f41eff9eea5a4d1905478f98bb3a57e3d524eaa56ce1b4230d61e29fbc"))throw new AssertionError("renamed archive trusted");
+  if(!ArcadeCorePolicy.enhanced("punisher.zip","a12a8196c5b349ad6c09f86d1072b4248ad6188aa4dbf4c6e18a8df45c4ef3e7"))throw new AssertionError("verified ROM lost");count++;
+  if(ArcadeCorePolicy.enhanced("renamed.zip","a12a8196c5b349ad6c09f86d1072b4248ad6188aa4dbf4c6e18a8df45c4ef3e7"))throw new AssertionError("renamed archive trusted");
+  if(!ArcadeCorePolicy.enhanced("kof97.zip","f8bb5043d6e9d3bfc55212446d51b28153ea65ab46076ad0171cc155881a509f"))throw new AssertionError("verified ROM lost");count++;
+  if(ArcadeCorePolicy.enhanced("renamed.zip","f8bb5043d6e9d3bfc55212446d51b28153ea65ab46076ad0171cc155881a509f"))throw new AssertionError("renamed archive trusted");
+  if(!ArcadeCorePolicy.enhanced("kof98.zip","0003243e23da835c8ee3824ce280f6b911356bf56912508e4462c7cf2ef0b7fa"))throw new AssertionError("verified ROM lost");count++;
+  if(ArcadeCorePolicy.enhanced("renamed.zip","0003243e23da835c8ee3824ce280f6b911356bf56912508e4462c7cf2ef0b7fa"))throw new AssertionError("renamed archive trusted");
+  if(!ArcadeCorePolicy.enhanced("sf2eb.zip","75862572c114e0e3a5b76052b272b3561f5623a0a00ea5428262fd47c9e24f67"))throw new AssertionError("verified ROM lost");count++;
+  if(ArcadeCorePolicy.enhanced("renamed.zip","75862572c114e0e3a5b76052b272b3561f5623a0a00ea5428262fd47c9e24f67"))throw new AssertionError("renamed archive trusted");
+  if(!ArcadeCorePolicy.enhanced("samsho2.zip","919b7ecdbdaf8ab8f167c6c963c5ca3bc3e4a0a3aed5ed77bd3b545c802d0404"))throw new AssertionError("verified ROM lost");count++;
+  if(ArcadeCorePolicy.enhanced("renamed.zip","919b7ecdbdaf8ab8f167c6c963c5ca3bc3e4a0a3aed5ed77bd3b545c802d0404"))throw new AssertionError("renamed archive trusted");
+  if(!ArcadeCorePolicy.enhanced("mslug.zip","cb53f54ece646b624f7505cc24fe5d8af12252d9bee719f00b84f2d88d3c8113"))throw new AssertionError("verified ROM lost");count++;
+  if(ArcadeCorePolicy.enhanced("renamed.zip","cb53f54ece646b624f7505cc24fe5d8af12252d9bee719f00b84f2d88d3c8113"))throw new AssertionError("renamed archive trusted");
+  if(!ArcadeCorePolicy.enhanced("mslugx.zip","bb76ee23e66349d3274a688c95a9116735379860d5e38fd850cb427c40fa80e3"))throw new AssertionError("verified ROM lost");count++;
+  if(ArcadeCorePolicy.enhanced("renamed.zip","bb76ee23e66349d3274a688c95a9116735379860d5e38fd850cb427c40fa80e3"))throw new AssertionError("renamed archive trusted");
+  if(!ArcadeCorePolicy.enhanced("mslug3.zip","9080cd1ed6bb18e9efe99cf9bb9ef1e385e253df5437369eeb2f05695ba7ea43"))throw new AssertionError("verified ROM lost");count++;
+  if(ArcadeCorePolicy.enhanced("renamed.zip","9080cd1ed6bb18e9efe99cf9bb9ef1e385e253df5437369eeb2f05695ba7ea43"))throw new AssertionError("renamed archive trusted");
+  if(!ArcadeCorePolicy.enhanced("tmnt2po.zip","e0a417b333edcd61beb358a942f7211d026cd30d1accc447f7244a12efa38363"))throw new AssertionError("verified ROM lost");count++;
+  if(ArcadeCorePolicy.enhanced("renamed.zip","e0a417b333edcd61beb358a942f7211d026cd30d1accc447f7244a12efa38363"))throw new AssertionError("renamed archive trusted");
+  if(!ArcadeCorePolicy.enhanced("tmnt22pu.zip","b482fb63f35dc38a736338c78a8da6f22e1d54e259ed76712e677fb4e86c8945"))throw new AssertionError("verified ROM lost");count++;
+  if(ArcadeCorePolicy.enhanced("renamed.zip","b482fb63f35dc38a736338c78a8da6f22e1d54e259ed76712e677fb4e86c8945"))throw new AssertionError("renamed archive trusted");
+  if(!ArcadeCorePolicy.enhanced("kov.zip","1e98d42749c970bec63bc328eab94db6ab6d6c0bb2d51de89a43ea58d3a32aee"))throw new AssertionError("verified ROM lost");count++;
+  if(ArcadeCorePolicy.enhanced("renamed.zip","1e98d42749c970bec63bc328eab94db6ab6d6c0bb2d51de89a43ea58d3a32aee"))throw new AssertionError("renamed archive trusted");
+  if(!ArcadeCorePolicy.enhanced("orlegend.zip","33c0f635e442f25161b3b29e054d44abd13fa022df1abf96a4aac29e30bb218c"))throw new AssertionError("verified ROM lost");count++;
+  if(ArcadeCorePolicy.enhanced("renamed.zip","33c0f635e442f25161b3b29e054d44abd13fa022df1abf96a4aac29e30bb218c"))throw new AssertionError("renamed archive trusted");
+  if(!ArcadeCorePolicy.enhanced("simpsons2p.zip","b62f2539333bc995158db02b0a44d61091f54a31a6e22d16c74d6ba202e26346"))throw new AssertionError("verified ROM lost");count++;
+  if(ArcadeCorePolicy.enhanced("renamed.zip","b62f2539333bc995158db02b0a44d61091f54a31a6e22d16c74d6ba202e26346"))throw new AssertionError("renamed archive trusted");
+  if(!ArcadeCorePolicy.enhanced("goldnaxe.zip","89d8e1500a16ae80443a58e49a69f409899ef5f0c61f9f90fe4bd62304b8362e"))throw new AssertionError("verified ROM lost");count++;
+  if(ArcadeCorePolicy.enhanced("renamed.zip","89d8e1500a16ae80443a58e49a69f409899ef5f0c61f9f90fe4bd62304b8362e"))throw new AssertionError("renamed archive trusted");
+  if(!ArcadeCorePolicy.enhanced("avsp.zip","29953b5863d6176262d32c570ef08fb83ee8aaf104990b4038550e685b5050f5"))throw new AssertionError("verified ROM lost");count++;
+  if(ArcadeCorePolicy.enhanced("renamed.zip","29953b5863d6176262d32c570ef08fb83ee8aaf104990b4038550e685b5050f5"))throw new AssertionError("renamed archive trusted");
+  if(!ArcadeCorePolicy.enhanced("ssridersebd.zip","28d65f5ededb0db23ca3a7e0e84229b71f9269b01abc26ca11c0d91f483d041b"))throw new AssertionError("verified ROM lost");count++;
+  if(ArcadeCorePolicy.enhanced("renamed.zip","28d65f5ededb0db23ca3a7e0e84229b71f9269b01abc26ca11c0d91f483d041b"))throw new AssertionError("renamed archive trusted");
+  if(!ArcadeCorePolicy.enhanced("mslug2t.zip","09c4a5316091a8f2db5c57b73ef95cfee8c423f523a48c1272f4485c4e592b1b"))throw new AssertionError("verified ROM lost");count++;
+  if(ArcadeCorePolicy.enhanced("renamed.zip","09c4a5316091a8f2db5c57b73ef95cfee8c423f523a48c1272f4485c4e592b1b"))throw new AssertionError("renamed archive trusted");
+  if(!ArcadeCorePolicy.enhanced("mslug3b6.zip","1409a8bae628e0d54a58eb8ce2b84eb79c034c8dcecbedc7d2f0a56f045e21d8"))throw new AssertionError("verified ROM lost");count++;
+  if(ArcadeCorePolicy.enhanced("renamed.zip","1409a8bae628e0d54a58eb8ce2b84eb79c034c8dcecbedc7d2f0a56f045e21d8"))throw new AssertionError("renamed archive trusted");
+  String zero="0000000000000000000000000000000000000000000000000000000000000000";
+  for(String name:new String[]{"kovsh.zip","kovshp.zip","kov.zip","dino.zip","other.zip","../kov.zip"})if(ArcadeCorePolicy.enhanced(name,zero))throw new AssertionError("unverified import trusted: "+name);
+  if(ArcadeCorePolicy.enhanced(null,zero)||ArcadeCorePolicy.enhanced("kovsh.zip",null))throw new AssertionError("invalid identity trusted");
+  if(!NativeCoreIdentity.stateCompatible(ArcadeCheatBuild.ARM32,"fba2012-native-749e6f6079e0",zero))throw new AssertionError("same ABI legacy checkpoint compatibility lost");
+  if(NativeCoreIdentity.stateCompatible(ArcadeCheatBuild.ARM64,"fba2012-native-749e6f6079e0",zero))throw new AssertionError("cross ABI state accepted");
+  System.out.println("PASS: "+count+" exact ROMs retained; unknown/hash-changed/renamed games use legacy; same-ABI checkpoint protection retained");
+ }
+}

@@ -1,0 +1,114 @@
+[
+  {
+    "id": "v2-battle-mario-4p",
+    "hash": "715854225a3a724c8732618ed6f50db2de969ad275a4a025ff38ce2c6e7b89cf",
+    "system": "nes",
+    "title": "坦克大战 马里奥四人版",
+    "maxPlayers": 4,
+    "adapter": "four-score"
+  },
+  {
+    "id": "kuniofight",
+    "hash": "9d16e6b4cbec8d998858913b158ff51057230f58fee038f912fd66006fd51720",
+    "system": "nes",
+    "title": "热血格斗传说",
+    "maxPlayers": 4,
+    "adapter": "famicom-expansion"
+  },
+  {
+    "id": "kunioleague",
+    "hash": "7838c29f1eb5fe6e66ccadafd41c352d4de6966b2ec3fae33b2809ad1cb0aea3",
+    "system": "nes",
+    "title": "热血足球联盟",
+    "maxPlayers": 4,
+    "adapter": "famicom-expansion"
+  },
+  {
+    "id": "kuniobasket",
+    "hash": "58c194dafb45dfe3cb60c013390a78a130a73c3646b7482684d51d4bb44c7037",
+    "system": "nes",
+    "title": "热血篮球",
+    "maxPlayers": 4,
+    "adapter": "famicom-expansion"
+  },
+  {
+    "id": "kuniosports",
+    "hash": "8e4c740be4d57f268fbe87756d25c9c2cdc2f103c0caf609fb86bda3a52421e2",
+    "system": "nes",
+    "title": "热血运动会",
+    "maxPlayers": 4,
+    "adapter": "famicom-expansion"
+  },
+  {
+    "id": "kuniohockey",
+    "hash": "7aef3b11e0d51f1f594f08e0fe62fe837b59a92e26528cdd46c00d4685aafff8",
+    "system": "nes",
+    "title": "热血冰球",
+    "maxPlayers": 4,
+    "adapter": "famicom-expansion"
+  },
+  {
+    "id": "kuniododge",
+    "hash": "ba42bd0756015718a2c39d2763ca25540b89f1ea98cd2c96e9d0c0fc8d5cd364",
+    "system": "nes",
+    "title": "热血躲避球",
+    "maxPlayers": 3,
+    "adapter": "famicom-expansion"
+  },
+  {
+    "id": "arcade-captcommr1",
+    "hash": "9499a6ca7a1105cef15553b20cbd4c904a753720104c0b3294253e3b0a780f54",
+    "system": "cps1",
+    "title": "名将",
+    "maxPlayers": 4,
+    "adapter": "joypad"
+  },
+  {
+    "id": "arcade-wofj",
+    "hash": "bff747c3fb05fedb3695ca0a4b391f3d8531b7785d1f0fd15b966e013e575e9e",
+    "system": "cps1",
+    "title": "吞食天地Ⅱ：赤壁之战",
+    "maxPlayers": 3,
+    "adapter": "joypad"
+  },
+  {
+    "id": "arcade-dino",
+    "hash": "7bfba87c57ccbc3013909af16705f47023f76d39c05a5224a6a23f89c7aba32e",
+    "system": "cps1",
+    "title": "恐龙快打",
+    "maxPlayers": 3,
+    "adapter": "joypad"
+  },
+  {
+    "id": "arcade-knights",
+    "hash": "07c4e63561d540193d852b1de61e84e117b331ee8ef300ba48f65b7e85a8870f",
+    "system": "cps1",
+    "title": "圆桌骑士",
+    "maxPlayers": 3,
+    "adapter": "joypad"
+  },
+  {
+    "id": "arcade-avsp",
+    "hash": "29953b5863d6176262d32c570ef08fb83ee8aaf104990b4038550e685b5050f5",
+    "system": "cps2",
+    "title": "异形大战铁血战士",
+    "maxPlayers": 3,
+    "adapter": "joypad"
+  },
+  {
+    "id": "p30-arcade-kov2-cn",
+    "hash": "f680822f88528b60bcbd41b2c8da5d7573bf0b7b17bf2a4e5d4c0e6eb55a2915",
+    "system": "pgm",
+    "title": "三国战纪2",
+    "maxPlayers": 4,
+    "adapter": "joypad"
+  },
+  {
+    "id": "p30-arcade-theglad-cn",
+    "hash": "e1f6b32046af8dc3e066236260842333658d9480a54729e1faef164b4013f38f",
+    "system": "pgm",
+    "title": "神剑伏魔录",
+    "maxPlayers": 4,
+    "adapter": "joypad"
+  }
+]

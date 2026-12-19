@@ -15,7 +15,7 @@
   function audio(){return module&&module.AL&&module.AL.currentCtx&&module.AL.currentCtx.audioCtx;}
   function log(value){value=String(value);if(/FBNeo|romset|ROM|BIOS|missing|ERROR/i.test(value)){diagnostics.push(value);if(diagnostics.length>100)diagnostics.shift();}var driver=value.match(/Found input driver: "([^"]+)"/);if(driver)inputDriver=driver[1];logs.push(value);if(/State loaded|Loaded state|successfully loaded state/i.test(value))restoreStatus='loaded';if(/Failed to load state|Failed loading state/i.test(value))restoreStatus='failed';if(logs.length>160)logs.shift();if(/Failed to load content|Failed initializing driver|ROM.*missing|Cannot load.*BIOS/i.test(value))fatal=value;}
   function setVolume(value){volume=value;if(module&&module.AL&&module.AL.currentCtx){var ctx=module.AL.currentCtx;if(ctx.gain)ctx.gain.gain.value=volume;}}
-  function releaseAll(){if(api)for(var p=0;p<2;p++)for(var i=0;i<16;i++)api.input(p,i,0);inputs={};}
+  function releaseAll(){if(api)for(var p=0;p<(currentGame?window.parent.HallModel.playerLimit(currentGame):2);p++)for(var i=0;i<16;i++)api.input(p,i,0);inputs={};}
   function pause(){if(video){video.draw();video.stop();}playing=false;releaseAll();if(api)api.toggle(0);var ctx=audio();if(ctx&&ctx.state==='running')ctx.suspend().catch(function(){});}
   function resume(){if(!api)return;var ctx=audio();if(ctx&&ctx.state!=='closed')ctx.resume().catch(function(){});api.toggle(1);playing=true;setVolume(volume);if(video)video.start();}
   function snapshot(){if(!api)throw new Error('街机尚未启动');api.save();var bytes=module.FS.readFile('/current.state');if(!bytes||bytes.length<64)throw new Error('当前街机不支持保存');return new Uint8Array(bytes);}
@@ -32,11 +32,17 @@
       return EJS_Runtime({noInitialRun:true,wasmBinary:parts[0],canvas:canvas,parent:document.body,callbacks:{},print:log,printErr:log,getSavExt:function(){return '.srm';}}).then(function(value){
         module=value;write('/'+(game.driver||game.id)+'.zip',parts[1]);if(parts[2])write('/'+game.bios,parts[2]);if(parts[3])write('/fbneo/cheats/'+game.driver+'.ini',parts[3]);
         var config='input_driver = "emulatorjs"\ninput_joypad_driver = "null"\ninput_libretro_device_p1 = 1\ninput_libretro_device_p2 = 1\nautosave_interval = 0\nvideo_vsync = true\nvideo_smooth = false\nvideo_gpu_screenshot = false\naudio_latency = 64\nsystem_directory = "/"\nsavefile_directory = "/data/saves"\n';
+        if(window.parent.HallModel.playerLimit(game)>2)config+='input_libretro_device_p3 = 1\ninput_libretro_device_p4 = 1\n';
         write('/arcade.cfg',config);write('/home/web_user/retroarch/userdata/retroarch.cfg',config);mkdir('/data/saves');
         write('/home/web_user/retroarch/userdata/config/FinalBurn Neo/FinalBurn Neo.opt','fbneo-neogeo-mode = "MVS"\n');
         module.callMain(['-v','--config','/arcade.cfg','/'+(game.driver||game.id)+'.zip']);module.resumeMainLoop();
         api={input:module.cwrap('simulate_input',null,['number','number','number']),toggle:module.cwrap('toggleMainLoop',null,['number']),frames:module.cwrap('get_current_frame_count','number',[]),save:module.cwrap('save_state_info',null,[]),load:module.cwrap('load_state','number',['string','number'])};
         module.cwrap('ejs_set_keyboard_enabled',null,['number'])(0);
+        if(window.parent.HallModel.playerLimit(game)>2){
+          var wanted=window.parent.HallModel.playerLimit(game),getOptions=module.cwrap('get_core_options','string',[]),setOption=module.cwrap('ejs_set_variable',null,['string','string']),changed=false;
+          String(getOptions()||'').split('\n').forEach(function(line){var split=line.indexOf('|'),end=line.indexOf(';');if(split<0||end<split)return;var key=line.slice(0,split);if(!/[-_](Play_Mode|Max_Players)$/.test(key))return;line.slice(end+1).trim().split('|').some(function(value){if(value.indexOf(wanted+' Player')!==0&&value!==wanted+'P')return false;setOption(key,value);changed=true;return true;});});
+          if(changed)logs.push('多人模式已设置：'+wanted+'P');
+        }
         if(fatal)throw new Error('游戏文件与街机内核不匹配');
         var ctx=audio();if(ctx&&module.AL.currentCtx.gain){analyser=ctx.createAnalyser();analyser.fftSize=1024;audioData=new Float32Array(1024);var silent=ctx.createGain();silent.gain.value=0;module.AL.currentCtx.gain.connect(analyser);analyser.connect(silent);silent.connect(ctx.destination);}
         pause();try{snapshot();}catch(e){throw new Error('街机文件或初始化数据与内核不匹配，请重新更新游戏资源');}return stats();

@@ -6,6 +6,7 @@ import android.content.ActivityNotFoundException;
 import android.hardware.input.InputManager;
 import android.net.Uri;
 import android.os.Bundle;
+import android.os.Build;
 import android.util.AtomicFile;
 import android.util.Base64;
 import android.view.InputDevice;
@@ -30,6 +31,7 @@ import java.util.HashMap;
 
 public class MainActivity extends Activity implements InputManager.InputDeviceListener {
     private WebView web;
+    private PhonePadServer phonePad;
     private NativeNes nativeNes;
     private volatile boolean startBusy=false,startCancelled=false;
     private volatile String startResult="{}";
@@ -42,6 +44,8 @@ public class MainActivity extends Activity implements InputManager.InputDeviceLi
     private boolean fallbackPackActive;
     private boolean fallbackBackupActive;
     private boolean fallbackFileActive;
+    private boolean backupPickerPending,backupFileReading;
+    private boolean fallbackBackupPickerActive;
     private InputManager inputs;
     private LibraryJobs libraryJobs;
     private volatile String importedCheck="{\"phase\":\"idle\"}";
@@ -55,7 +59,8 @@ public class MainActivity extends Activity implements InputManager.InputDeviceLi
     private final HashMap<Integer, Integer> players = new HashMap<Integer, Integer>();
     private File storeDir;
     private final Object storeLock = new Object();
-    private static final int PICK_FILE=10, EXPORT_FILE=11, PICK_PACK=12;
+    private AtomicStoreBatch restoreBatch;
+    private static final int PICK_FILE=10, EXPORT_FILE=11, PICK_PACK=12, PICK_BACKUP=13;
 
     @Override public void onCreate(Bundle saved) {
         super.onCreate(saved);
@@ -65,7 +70,7 @@ public class MainActivity extends Activity implements InputManager.InputDeviceLi
         storeDir=new File(getFilesDir(),"store");
         File recovery=new File(getFilesDir(),"store.previous");
         if(!storeDir.exists()&&recovery.exists())recovery.renameTo(storeDir);
-        storeDir.mkdirs();
+        storeDir.mkdirs();restoreBatch=new AtomicStoreBatch(storeDir);
         resources=new HallResources(this);usbBrowser=new UsbPackageBrowser(this);libraryJobs=new LibraryJobs(this,resources,usbBrowser);
         WebView.setWebContentsDebuggingEnabled(false);
         getSharedPreferences("deployment",0).edit().putBoolean("page_loaded",false).remove("health").remove("health_at").apply();
@@ -125,15 +130,52 @@ public class MainActivity extends Activity implements InputManager.InputDeviceLi
         inputs=(InputManager)getSystemService(INPUT_SERVICE);inputs.registerInputDeviceListener(this,null);
     }
     @Override public void onRequestPermissionsResult(int request,String[] permissions,int[] results){super.onRequestPermissionsResult(request,permissions,results);if(request==UsbPackageBrowser.PERMISSION)usbBrowser.permissionResult(results.length>0&&results[0]==android.content.pm.PackageManager.PERMISSION_GRANTED);if(request==LegacyPackPicker.PERMISSION)new LegacyPackPicker(this).permissionResult(results.length>0&&results[0]==android.content.pm.PackageManager.PERMISSION_GRANTED);if(request==LegacyBackupExporter.PERMISSION)new LegacyBackupExporter(this).permissionResult(results.length>0&&results[0]==android.content.pm.PackageManager.PERMISSION_GRANTED);if(request==LegacyBackupPicker.PERMISSION)new LegacyBackupPicker(this).permissionResult(results.length>0&&results[0]==android.content.pm.PackageManager.PERMISSION_GRANTED);}
-    void legacyFileFinished(Uri uri){if(chooser!=null){chooser.onReceiveValue(uri==null?null:new Uri[]{uri});chooser=null;}}
+    void legacyFileFinished(Uri uri){if(backupPickerPending){selectedBackup(uri);return;}if(chooser!=null){chooser.onReceiveValue(uri==null?null:new Uri[]{uri});chooser=null;}}
+    void legacyFileFailed(String reason){if(backupPickerPending){backupFileResult("failed",reason);return;}legacyFileFinished(null);Toast.makeText(this,reason,Toast.LENGTH_LONG).show();}
+    private synchronized boolean chooseBackupFile(){
+        if(backupPickerPending)return false;
+        backupPickerPending=true;backupFileReading=false;fallbackBackupPickerActive=false;
+        runOnUiThread(new Runnable(){public void run(){
+            Intent intent=new Intent(Intent.ACTION_OPEN_DOCUMENT);intent.addCategory(Intent.CATEGORY_OPENABLE);intent.setType("application/json");
+            try{startActivityForResult(intent,PICK_BACKUP);}
+            catch(ActivityNotFoundException absent){if(Build.VERSION.SDK_INT>=29)backupFileResult("failed","电视没有可用的文件选择器，暂时无法选择备份；请配置兼容的系统文件选择器后重试");else{fallbackBackupPickerActive=true;new LegacyBackupPicker(MainActivity.this).start();}}
+            catch(Exception e){backupFileResult("failed","无法打开备份文件选择，请检查系统权限后重试");}
+        }});return true;
+    }
+    private synchronized void selectedBackup(final Uri uri){
+        if(!backupPickerPending||backupFileReading)return;
+        if(uri==null){backupFileResult("cancelled","");return;}
+        backupFileReading=true;
+        new Thread(new Runnable(){public void run(){
+            try(InputStream in=getContentResolver().openInputStream(uri)){
+                backupFilePart("begin","");
+                BackupImportFile.transfer(in,BackupImportFile.MAX_BYTES,new BackupImportFile.ChunkSink(){public void chunk(String part)throws IOException{backupFilePart("chunk",part);}});
+                backupFilePart("complete","");
+                synchronized(MainActivity.this){backupPickerPending=false;backupFileReading=false;}
+            }
+            catch(IOException e){backupFileResult("failed",e.getMessage()==null?"备份文件无法读取":e.getMessage());}
+            catch(Exception e){backupFileResult("failed","备份文件无法读取，请检查读取权限后重试");}
+        }},"backup-file-read").start();
+    }
+    private void backupFilePart(String phase,String text)throws IOException{
+        final String script;
+        try{script="(function(){return !!(window.Arcade&&Arcade.backupFilePart("+new JSONObject().put("phase",phase).put("text",text).toString().replace(String.valueOf((char)0x2028),"\\u2028").replace(String.valueOf((char)0x2029),"\\u2029")+"));})()";}catch(Exception e){throw new IOException("备份内容无法传送");}
+        final java.util.concurrent.CountDownLatch done=new java.util.concurrent.CountDownLatch(1);final boolean[] accepted={false};
+        runOnUiThread(new Runnable(){public void run(){if(web==null||isFinishing()){done.countDown();return;}web.evaluateJavascript(script,new ValueCallback<String>(){public void onReceiveValue(String result){accepted[0]="true".equals(result);done.countDown();}});}});
+        try{if(!done.await(30,java.util.concurrent.TimeUnit.SECONDS)||!accepted[0])throw new IOException("备份读取没有完成，请重试");}catch(InterruptedException e){Thread.currentThread().interrupt();throw new IOException("备份读取已停止");}
+    }
+    private synchronized void backupFileResult(String phase,String value){
+        if(!backupPickerPending)return;backupPickerPending=false;backupFileReading=false;
+        try{JSONObject result=new JSONObject().put("phase",phase).put(phase.equals("selected")?"text":"message",value);js("Arcade.backupFileResult("+result.toString().replace(String.valueOf((char)0x2028),"\\u2028").replace(String.valueOf((char)0x2029),"\\u2029")+")");}catch(Exception ignored){}
+    }
     String legacyBackupData(){return pendingBackup;}
     void legacyBackupFinished(boolean ok){pendingBackup=null;js("Arcade.backupResult("+ok+")");if(!ok)Toast.makeText(this,"备份未保存，请检查存储权限和空间",Toast.LENGTH_LONG).show();}
     private void hideSystemUI(){getWindow().getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_FULLSCREEN|View.SYSTEM_UI_FLAG_HIDE_NAVIGATION|View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY|View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN|View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION|View.SYSTEM_UI_FLAG_LAYOUT_STABLE);}
     private void js(final String value){if(web!=null)web.post(new Runnable(){public void run(){if(web!=null)web.evaluateJavascript("if(window.Arcade){"+value+"}",null);}});}
     @Override public void onWindowFocusChanged(boolean focused){super.onWindowFocusChanged(focused);if(focused)hideSystemUI();else js("Arcade.lifecyclePause()");}
-    @Override protected void onPause(){if(startBusy)startCancelled=true;else if(nativeNes!=null)nativeNes.pause();super.onPause();js("Arcade.lifecyclePause()");}
-    @Override protected void onResume(){super.onResume();if(web!=null)js("Arcade.updateResumed&&Arcade.updateResumed()");}
-    @Override protected void onDestroy(){if(libraryJobs!=null)libraryJobs.close();updateChecks.close();if(usbBrowser!=null)usbBrowser.close();if(resources!=null)resources.cancel();if(startBusy)startCancelled=true;else if(nativeNes!=null)nativeNes.close();if(inputs!=null)inputs.unregisterInputDeviceListener(this);if(web!=null){web.removeJavascriptInterface("NativeArcade");web.destroy();web=null;}super.onDestroy();}
+    @Override protected void onPause(){if(startBusy)startCancelled=true;else if(nativeNes!=null)nativeNes.pause();super.onPause();if(phonePad!=null)phonePad.setActive(false);js("Arcade.lifecyclePause()");}
+    @Override protected void onResume(){super.onResume();if(phonePad!=null)phonePad.setActive(true);if(web!=null)js("Arcade.updateResumed&&Arcade.updateResumed()");}
+    @Override protected void onDestroy(){synchronized(storeLock){if(restoreBatch!=null)restoreBatch.abort();}if(libraryJobs!=null)libraryJobs.close();updateChecks.close();if(usbBrowser!=null)usbBrowser.close();if(resources!=null)resources.cancel();if(startBusy)startCancelled=true;else if(nativeNes!=null)nativeNes.close();if(inputs!=null)inputs.unregisterInputDeviceListener(this);if(web!=null){web.removeJavascriptInterface("NativeArcade");web.destroy();web=null;}if(phonePad!=null){phonePad.close();phonePad=null;}super.onDestroy();}
     private boolean gamepad(KeyEvent event){InputDevice d=event.getDevice();int sources=d==null?0:d.getSources();int key=event.getKeyCode();return ControllerCompatibility.isGamepad(event.getSource(),sources,key,event.getDeviceId());}
     private final java.util.HashMap<Integer,String> announcedControllerKeys=new java.util.HashMap<Integer,String>();
     private void announceControllers(){for(int id:InputDevice.getDeviceIds()){InputDevice d=InputDevice.getDevice(id);if(d!=null&&ControllerCompatibility.hasPadSource(d.getSources())){int p=player(id);String key=controllerKey(id);if(!key.equals(announcedControllerKeys.get(id))){announcedControllerKeys.put(id,key);js("Arcade.nativeRegister("+id+","+p+","+JSONObject.quote(key)+")");}}}}
@@ -162,7 +204,7 @@ public class MainActivity extends Activity implements InputManager.InputDeviceLi
         if(hallOnly(id))return registerController(id,0);
         JSONObject effective=controllerConfig.optJSONObject("effectiveDevices");if(effective!=null&&effective.has(controllerKey(id)))return registerController(id,effective.optInt(controllerKey(id),0));
         Integer existing=players.get(id);if(existing!=null&&existing>0)return registerController(id,existing);
-        return registerController(id,!players.containsValue(1)?1:!players.containsValue(2)?2:0);
+        return registerController(id,!players.containsValue(1)?1:!players.containsValue(2)?2:!players.containsValue(3)?3:!players.containsValue(4)?4:0);
     }
     @Override public boolean dispatchKeyEvent(KeyEvent e){
         int c=e.getKeyCode();
@@ -205,16 +247,19 @@ public class MainActivity extends Activity implements InputManager.InputDeviceLi
     @Override protected void onActivityResult(int request,int result,Intent data){
         super.onActivityResult(request,result,data);if(request==UsbPackageBrowser.TREE||request==UsbPackageBrowser.ALL_FILES)usbBrowser.result(request,result,data);
         if(request==43||request==44)HallUpdates.result(this,request,result,data);
+        if(request==PICK_BACKUP){if(!fallbackBackupPickerActive)selectedBackup(result==RESULT_OK&&data!=null?data.getData():null);return;}
         if(request==PICK_PACK&&!fallbackPackActive){if(result==RESULT_OK&&data!=null&&data.getData()!=null)resources.prepare(data.getData());else resources.cancel();}
         if(request==PICK_FILE&&!fallbackFileActive&&chooser!=null){Uri[] uris=null;if(result==RESULT_OK&&data!=null){if(data.getClipData()!=null){int n=data.getClipData().getItemCount();uris=new Uri[n];for(int i=0;i<n;i++)uris[i]=data.getClipData().getItemAt(i).getUri();}else if(data.getData()!=null)uris=new Uri[]{data.getData()};}chooser.onReceiveValue(uris);chooser=null;}
-        if(request==EXPORT_FILE&&!fallbackBackupActive){boolean ok=false;if(result==RESULT_OK&&data!=null&&data.getData()!=null&&pendingBackup!=null){try{OutputStream out=getContentResolver().openOutputStream(data.getData());out.write(pendingBackup.getBytes("UTF-8"));out.close();ok=true;}catch(Exception ignored){}}pendingBackup=null;js("Arcade.backupResult("+ok+")");}
+        if(request==EXPORT_FILE&&!fallbackBackupActive){boolean ok=false;if(result==RESULT_OK&&data!=null&&data.getData()!=null&&pendingBackup!=null){try(OutputStream out=getContentResolver().openOutputStream(data.getData())){if(out==null)throw new IOException("备份位置无法写入");Utf8Streams.write(out,pendingBackup);ok=true;}catch(Exception ignored){}}pendingBackup=null;js("Arcade.backupResult("+ok+")");}
     }
     private File keyFile(File dir,String key)throws IOException {if(key==null||!key.matches("[a-z0-9:_-]{1,160}"))throw new IOException("Invalid key");return new File(dir,key+".json");}
     private byte[] readAll(InputStream in,int max)throws IOException{try{ByteArrayOutputStream out=new ByteArrayOutputStream();byte[] buf=new byte[8192];int n;while((n=in.read(buf))!=-1){if(out.size()+n>max)throw new IOException("Data too large");out.write(buf,0,n);}return out.toByteArray();}finally{in.close();}}
-    private void atomicWrite(File f,String value)throws IOException {AtomicFile a=new AtomicFile(f);FileOutputStream out=null;try{out=a.startWrite();out.write(value.getBytes("UTF-8"));a.finishWrite(out);}catch(IOException e){if(out!=null)a.failWrite(out);throw e;}}
+    private void atomicWrite(File f,String value)throws IOException {AtomicFile a=new AtomicFile(f);FileOutputStream out=null;try{out=a.startWrite();Utf8Streams.write(out,value);a.finishWrite(out);}catch(IOException e){if(out!=null)a.failWrite(out);throw e;}}
     private void deleteTree(File file){if(file.isDirectory()){File[] children=file.listFiles();if(children!=null)for(File child:children)deleteTree(child);}file.delete();}
     public class Bridge {
         @JavascriptInterface public String platformInfo(){try{return new JSONObject().put("api",android.os.Build.VERSION.SDK_INT).put("version",getPackageManager().getPackageInfo(getPackageName(),0).versionName).put("versionCode",getPackageManager().getPackageInfo(getPackageName(),0).versionCode).put("model",android.os.Build.MANUFACTURER+" "+android.os.Build.MODEL).put("android",android.os.Build.VERSION.RELEASE).put("abi",android.os.Build.CPU_ABI).toString();}catch(Exception ignored){return "{}";}}
+        @JavascriptInterface public synchronized String phoneStart(){try{if(phonePad==null)phonePad=new PhonePadServer(new PhonePadServer.Listener(){public void event(JSONObject event){js("Arcade.phoneEvent("+event.toString().replace("\u2028","\\u2028").replace("\u2029","\\u2029")+")");}public InputStream asset(String name)throws IOException{return getAssets().open(name);}});return phonePad.start().toString();}catch(Exception e){try{return new JSONObject().put("error",e.getMessage()==null?"手机连接服务未就绪":e.getMessage()).toString();}catch(Exception ignored){return "{}";}}}
+        @JavascriptInterface public void phoneSend(String key,String text){if(phonePad!=null)phonePad.send(key,text);}
         @JavascriptInterface public void configureControllers(String json){try{controllerConfig=new JSONObject(json);runOnUiThread(new Runnable(){public void run(){axes.clear();sentAxes.clear();for(Integer id:players.keySet())if(hallOnly(id))players.put(id,0);announceControllers();}});}catch(Exception ignored){}}
         @JavascriptInterface public String controllerSnapshot(){JSONArray rows=new JSONArray();synchronized(rawAxes){for(Integer id:rawAxes.keySet())try{if(hallOnly(id))continue;JSONArray a=new JSONArray();for(float v:rawAxes.get(id))a.put(v);rows.put(new JSONObject().put("id",id).put("key",controllerKey(id)).put("player",players.containsKey(id)?players.get(id):1).put("axes",a));}catch(Exception ignored){}}return rows.toString();}
         @JavascriptInterface public String beginGamesScan(){return usbBrowser.scanGames();}
@@ -234,6 +279,7 @@ public class MainActivity extends Activity implements InputManager.InputDeviceLi
         @JavascriptInterface public String resourcePresence(String json){try{return resources.presence(json);}catch(Exception e){return "{}";}}
         @JavascriptInterface public String importedGames(){try{return resources.games().toString();}catch(Exception e){return "[]";}}
         @JavascriptInterface public String readPacked(String hash){try{if(!hash.matches("[a-f0-9]{64}"))return null;File f=resources.resolve(hash);if(f!=null)return Base64.encodeToString(readAll(new FileInputStream(f),8*1024*1024),Base64.NO_WRAP);for(String key:new String[]{"packed:"+hash,"rom:"+hash}){String text=readStore(key);if(text!=null){Object value=new org.json.JSONTokener(text).nextValue();if(value instanceof String)return (String)value;}}return null;}catch(Exception e){return null;}}
+        @JavascriptInterface public boolean chooseBackupFile(){return MainActivity.this.chooseBackupFile();}
         @JavascriptInterface public String beginPackImport(){resources.waiting();runOnUiThread(new Runnable(){public void run(){Intent i=new Intent(Intent.ACTION_OPEN_DOCUMENT);i.addCategory(Intent.CATEGORY_OPENABLE);i.setType("application/zip");fallbackPackActive=false;try{startActivityForResult(i,PICK_PACK);}catch(ActivityNotFoundException e){fallbackPackActive=true;new LegacyPackPicker(MainActivity.this).start();}}});return resources.status();}
         @JavascriptInterface public String beginResourceUpdate(final String json){resources.waiting();new Thread(new Runnable(){public void run(){File zip=new File(getCacheDir(),"download-resources.zip");try{JSONObject r=new JSONObject(json);long bytes=r.getLong("bytes");if(bytes<1||bytes>2147483647L||getCacheDir().getUsableSpace()<bytes*2+10485760)throw new IOException("本机剩余空间不足");resources.downloading(0,bytes);long received=HallUpdates.downloadFile(r.getString("url"),zip,bytes,new HallUpdates.Progress(){public void received(long n,long total){resources.downloading(n,total);}});if(received!=bytes||!HallUpdates.fileDigest(zip).equals(r.getString("sha256")))throw new IOException("资源下载校验失败");resources.prepare(Uri.fromFile(zip));}catch(Exception e){zip.delete();resources.fail(e.getMessage());}}},"resource-download").start();return resources.status();}
         @JavascriptInterface public String packImportStatus(){return resources.status();}
@@ -255,6 +301,7 @@ public class MainActivity extends Activity implements InputManager.InputDeviceLi
         @JavascriptInterface public String checkGame(String json){try{JSONObject g=new JSONObject(json);File f=resources.resolve(g.getString("hash"));String hash;if(f!=null)hash=HallUpdates.fileDigest(f);else if(g.optString("system","nes").equals("nes"))hash=HallUpdates.streamDigest(getAssets().open(g.getString("path")));else {String path=g.getString("path");if(path.contains("..")||path.startsWith("/"))throw new IOException("路径无效");f=new File(getFilesDir(),path);hash=HallUpdates.fileDigest(f);}if(!hash.equals(g.getString("hash")))return JSONObject.quote(g.getString("title")+"：校验失败");String dependency=HallResources.dependencyError(g,f);return dependency==null?"null":JSONObject.quote(g.getString("title")+"："+dependency);}catch(Exception e){return JSONObject.quote("文件缺失或无法读取");}}
 
         @JavascriptInterface public boolean nativeNesAvailable(){return new File(getApplicationInfo().nativeLibraryDir,"libfceumm.so").isFile();}
+        @JavascriptInterface public boolean supportsArcadeCapability(String capability){return nativeNes.supportsArcadeCapability(capability);}
         @JavascriptInterface public String beginGameStart(final String json){
             synchronized(startLock){if(startBusy)return "{\"error\":\"上一次启动仍在收尾，请稍后重试\"}";startBusy=true;startCancelled=false;startResult="{}";final int ticket=++startTicket;
                 new Thread(new Runnable(){public void run(){try{JSONObject request=new JSONObject(json),g=request.getJSONObject("game");String kind=request.getString("kind"),hash=g.getString("hash"),path=g.getString("path");nativeNes.startStage("检查资源");
@@ -290,11 +337,15 @@ public class MainActivity extends Activity implements InputManager.InputDeviceLi
         @JavascriptInterface public String nativeCheatApply(String json){return nativeNes.applyCheats(json);}
         @JavascriptInterface public String readAsset(String path){if(path==null||!path.matches("roms/[a-z0-9-]+\\.nes"))return null;try{return Base64.encodeToString(readAll(getAssets().open(path),8*1024*1024),Base64.NO_WRAP);}catch(Exception e){return null;}}
         @JavascriptInterface public String readStore(String key){synchronized(storeLock){try{File f=keyFile(storeDir,key);if(!f.exists())return null;return new String(readAll(new AtomicFile(f).openRead(),32*1024*1024),"UTF-8");}catch(Exception e){return "{\"__readError\":true}";}}}
-        @JavascriptInterface public boolean writeStore(String key,String value){synchronized(storeLock){try{if(value==null||value.length()>32*1024*1024)return false;new JSONObject("{\"value\":"+value+"}");atomicWrite(keyFile(storeDir,key),value);return true;}catch(Exception e){return false;}}}
+        @JavascriptInterface public boolean writeStore(String key,String value){synchronized(storeLock){if(restoreBatch.active())return false;try{if(value==null||value.length()>32*1024*1024)return false;new JSONObject("{\"value\":"+value+"}");atomicWrite(keyFile(storeDir,key),value);return true;}catch(Exception e){return false;}}}
         @JavascriptInterface public String appAbi(){String arch=System.getProperty("os.arch", "");if(arch.equals("aarch64")||arch.equals("arm64"))return "arm64-v8a";if(arch.startsWith("arm"))return "armeabi-v7a";return "unknown";}
         @JavascriptInterface public String migrateLegacyNes(){synchronized(storeLock){try{int count=0;for(LegacyNesSaves.Item item:LegacyNesSaves.read(new File(getFilesDir(),"nes"),storeDir)){JSONObject value=new JSONObject().put("schema",1).put("format","nes-sram-base64").put("hash",item.hash).put("engine","fceumm-native-81ebd3e72d96").put("bytes",item.data.length).put("sha256",HallUpdates.streamDigest(new ByteArrayInputStream(item.data))).put("data",Base64.encodeToString(item.data,Base64.NO_WRAP));atomicWrite(keyFile(storeDir,"battery:"+item.hash),value.toString());count++;}return new JSONObject().put("migrated",count).toString();}catch(Exception e){return "{\"error\":\"旧游戏内存档备份准备失败，原文件已保留\"}";}}}
         @JavascriptInterface public String listStoreKeys(){synchronized(storeLock){JSONArray list=new JSONArray();File[] files=storeDir.listFiles();if(files!=null)for(File f:files)if(f.getName().endsWith(".json"))list.put(f.getName().substring(0,f.getName().length()-5));return list.toString();}}
-        @JavascriptInterface public boolean writeBatch(String json){synchronized(storeLock){File stage=new File(getFilesDir(),"store.stage"),old=new File(getFilesDir(),"store.previous");boolean moved=false;try{
+        @JavascriptInterface public String beginStoreBatch(int count){synchronized(storeLock){return restoreBatch.begin(count);}}
+        @JavascriptInterface public boolean putStoreBatch(String token,int index,String key,String value){synchronized(storeLock){try{if(value==null||value.length()>32*1024*1024)return false;new JSONObject(value);return restoreBatch.put(token,index,key,value);}catch(Exception e){return false;}}}
+        @JavascriptInterface public boolean commitStoreBatch(String token){synchronized(storeLock){return restoreBatch.commit(token);}}
+        @JavascriptInterface public boolean abortStoreBatch(String token){synchronized(storeLock){return restoreBatch.abort(token);}}
+        @JavascriptInterface public boolean writeBatch(String json){synchronized(storeLock){if(restoreBatch.active())return false;File stage=new File(getFilesDir(),"store.stage"),old=new File(getFilesDir(),"store.previous");boolean moved=false;try{
             JSONArray entries=new JSONArray(json);if(entries.length()>1000)return false;deleteTree(stage);stage.mkdirs();File[] originals=storeDir.listFiles();if(originals!=null)for(File f:originals)if(f.isFile()&&f.getName().endsWith(".json"))atomicWrite(new File(stage,f.getName()),new String(readAll(new FileInputStream(f),32*1024*1024),"UTF-8"));
             for(int i=0;i<entries.length();i++){JSONObject entry=entries.getJSONObject(i);String key=entry.getString("key");if(!key.equals("prefs")&&!key.equals("hall-v2")&&!key.matches("slot:[a-f0-9]{64}:[0-3]|battery:[a-f0-9]{64}"))throw new IOException("Invalid backup key");atomicWrite(keyFile(stage,key),entry.getJSONObject("value").toString());}
             deleteTree(old);if(!storeDir.renameTo(old))throw new IOException("Cannot stage original");moved=true;if(!stage.renameTo(storeDir))throw new IOException("Cannot commit backup");deleteTree(old);return true;
