@@ -1,7 +1,7 @@
 """Fail closed if either ABI is incomplete, changed, or incorrectly identified."""
 from pathlib import Path
 import hashlib,json,struct
-root=Path(__file__).resolve().parents[1];libs=root/'app/src/main/jniLibs';lock=json.loads((root/'native-abi-lock.json').read_text())['abiLibraries'];ids='\n'.join((root/'app/src/main/java/org/childhood/arcade'/name).read_text() for name in ['NativeCoreIdentity.java','ArcadeCheatBuild.java'])
+root=Path(__file__).resolve().parents[1];libs=root/'app/src/main/jniLibs';lock=json.loads((root/'native-abi-lock.json').read_text())['abiLibraries'];ids='\n'.join((root/'app/src/main/java/org/childhood/arcade'/name).read_text() for name in ['NativeCoreIdentity.java','ArcadeCheatBuild.java','ModernArcadeBuild.java'])
 if set(lock)!={'armeabi-v7a','arm64-v8a'} or set(lock['armeabi-v7a'])!=set(lock['arm64-v8a']):raise SystemExit('原生库双架构集合不一致')
 for abi,machine in [('armeabi-v7a',40),('arm64-v8a',183)]:
  actual={p.name for p in (libs/abi).glob('*.so')}

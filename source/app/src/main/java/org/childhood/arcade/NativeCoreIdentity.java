@@ -11,6 +11,7 @@ final class NativeCoreIdentity {
  };
  static String arm64(String name){
   switch(name){
+   case "libfbneomodern.so":return ModernArcadeBuild.ARM64;
    case "libarcadecheats.so":return ArcadeCheatBuild.ARM64;
    case "libfceumm.so":return "fceumm-native-05dc86015ca0";
    case "libmgba.so":return "mgba-native-b5a6ed40ede7";

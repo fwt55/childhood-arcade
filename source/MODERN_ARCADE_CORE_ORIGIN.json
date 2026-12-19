@@ -1,0 +1,25 @@
+{
+  "results": [
+    {
+      "abi": "armeabi-v7a",
+      "path": "/Users/caodaxia/Documents/ChatGPT/自媒体工程/新版本发布/11-v2.3-体验优化/电脑测试证据/新旧街机核心自动选择/libfbneomodern-armeabi-v7a.so",
+      "sha256": "def215d7a511d9b25df06f8f454da19aa18e76208607431c30fb7c2908b4f2bb",
+      "bytes": 56461180
+    },
+    {
+      "abi": "arm64-v8a",
+      "path": "/Users/caodaxia/Documents/ChatGPT/自媒体工程/新版本发布/11-v2.3-体验优化/电脑测试证据/新旧街机核心自动选择/libfbneomodern-arm64-v8a.so",
+      "sha256": "d3739167641d4a7dff24dd209297890dbeb598082bc6cbc7e38dafaac84f8ef0",
+      "bytes": 81433016
+    }
+  ],
+  "sourceCommit": "bfea02edcf52112c6a24152b945aaf1bd992475d",
+  "archiveSha256": "9937fb11628960ac461c047729694ec228c9a4ddc989ac697a76be3570438c4f",
+  "minSdk": 21,
+  "originalLibrariesPreserved": true,
+  "androidRuntimeVerified": false,
+  "compilerNote": "TMS57002 interpreter at -O0; ARM32 SUPPORT_LARGE_FILES=0 for API 21 (ROMs below 512 MiB); remaining upstream flags unchanged",
+  "source": "https://github.com/libretro/FBNeo/tree/bfea02edcf52112c6a24152b945aaf1bd992475d",
+  "license": "app/src/main/assets/vendor/FBNEO-MODERN-LICENSE.txt",
+  "sourceArchive": "third_party/fbneo-bfea02ed-source.zip"
+}

@@ -1,0 +1,7 @@
+{
+  "source": "https://github.com/libretro/FBNeo/tree/bfea02edcf52112c6a24152b945aaf1bd992475d",
+  "commit": "bfea02edcf52112c6a24152b945aaf1bd992475d",
+  "archiveSha256": "9937fb11628960ac461c047729694ec228c9a4ddc989ac697a76be3570438c4f",
+  "modifications": "TMS57002 interpreter at -O0; ARM32 SUPPORT_LARGE_FILES=0 for API 21 (ROMs below 512 MiB); remaining upstream flags unchanged",
+  "library": "libfbneomodern.so"
+}

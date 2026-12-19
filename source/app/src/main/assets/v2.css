@@ -71,3 +71,8 @@
 
 /* v2.2 single-pad guide: directional operations remain available before ABXY learning. */
 .v22-guide-hold{display:flex;align-items:center;gap:1em;font-size:.8em;margin:.6em 0}.v22-guide-hold progress{flex:1;min-width:80px;height:20px;accent-color:#8e1835}.v22-guide-hold span{max-width:55%;line-height:1.5}.v21-guide .v2-actions button.active{outline:3px solid #8e1835;outline-offset:2px}.v21-guide .v21-guide-target{font-size:2.6em}.v21-guide .v21-guide-foot{font-weight:700}
+
+.phone-connect-qr{text-align:center}.phone-connect-qr svg{width:180px;height:180px;background:white}.phone-connect-address{text-align:center;font-size:.7em}
+
+/* Errors and confirmations must stay above the mapping editor beneath them. */
+#overlay .modal-backdrop{z-index:60}

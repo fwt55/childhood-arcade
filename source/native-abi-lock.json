@@ -14,7 +14,8 @@
       "libsnes9x2005.so": "7e15337d8caa894861b233fbdec39bd3ddb1a6037fe46966e854eb35c6bba47a",
       "libsnes9x2005plus.so": "ada4dbf17de5b04c74ea071052ea11ec6999bee94fd9d669b864f4921fab0b13",
       "libarcadecheats.so": "17f352bd8398247c52f2492dcc1364b0e6dcc882afc6aa6b43803ca9bce304a6",
-      "libarcade_xbrz.so": "31852d5cccd15c40304cef9a423aa18c7d8275f120a1a21f980457635436b9a2"
+      "libarcade_xbrz.so": "31852d5cccd15c40304cef9a423aa18c7d8275f120a1a21f980457635436b9a2",
+      "libfbneomodern.so": "def215d7a511d9b25df06f8f454da19aa18e76208607431c30fb7c2908b4f2bb"
     },
     "arm64-v8a": {
       "libarcade.so": "657036bd812a9179fd6b7af8759303fcca0f023f32b9b7fccc8419b46f967962",
@@ -29,12 +30,15 @@
       "libsnes9x2005.so": "5ac303f71adcab69d6fe2a85c498fb89a1cc1447c252398e0d5f5a70948f1500",
       "libsnes9x2005plus.so": "0492439e52a1cbe41906febac6ae84b40209302129ad9bfc9eb7b99e0f965677",
       "libarcadecheats.so": "65744adcaa4d58c5b40eb9270ddfc80c6cbfc140408905f73ddaac319770d04b",
-      "libarcade_xbrz.so": "5fe79e587db9e459f769338274fd40598c63286a683e6a98d83c86f61b438c4c"
+      "libarcade_xbrz.so": "5fe79e587db9e459f769338274fd40598c63286a683e6a98d83c86f61b438c4c",
+      "libfbneomodern.so": "d3739167641d4a7dff24dd209297890dbeb598082bc6cbc7e38dafaac84f8ef0"
     }
   },
   "fceummArm64SourceCommit": "e0f3086a8104f8fbbe49a2615b10401504a9533f",
   "fceummArm64SourceArchiveSha256": "7a81aa960e0424f736ceaf3221b93663f7ae0b0a68483ac17f8eb0c4afff28f7",
   "fbaCheatsSourceArchiveSha256": "6825b86c65887fc92ba02c07059d8225113bcca7764dab84ce21da18954c33af",
   "fbaCheatsSourceCommit": "0ce31536bef3162fe7e69ff5f555334ec4913cef",
-  "fbaCheatsNdk": "27.3.13750724"
+  "fbaCheatsNdk": "27.3.13750724",
+  "modernArcadeSourceCommit": "bfea02edcf52112c6a24152b945aaf1bd992475d",
+  "modernArcadeSourceArchiveSha256": "9937fb11628960ac461c047729694ec228c9a4ddc989ac697a76be3570438c4f"
 }

@@ -1,0 +1,35 @@
+{
+  "generator": "macOS CoreFoundation Mandarin-Latin (ICU)",
+  "macOS": "14.8.9",
+  "characters": 27146,
+  "ranges": [
+    "3400-4DBF",
+    "4E00-9FFF",
+    "F900-FAFF",
+    "3007"
+  ],
+  "sha256": "6a8f41333a0a8e91f27f09c305fee0c5ae4913e4a6d707b8d4a48e9b6b9953c8",
+  "bytes": 81894,
+  "alternativeInitials": {
+    "重": "CZ",
+    "長": "CZ",
+    "长": "CZ",
+    "樂": "LY",
+    "乐": "LY",
+    "行": "HX",
+    "降": "JX",
+    "藏": "CZ",
+    "調": "DT",
+    "调": "DT",
+    "單": "CDS",
+    "单": "CDS",
+    "朝": "CZ",
+    "傳": "CZ",
+    "传": "CZ",
+    "解": "JX",
+    "曾": "CZ",
+    "查": "CZ",
+    "柏": "B",
+    "薄": "B"
+  }
+}
